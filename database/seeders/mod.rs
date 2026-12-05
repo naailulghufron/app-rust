@@ -13,6 +13,8 @@ const PERMISSIONS: &[(&str, &str)] = &[
     ("roles.create", "Create roles"),
     ("roles.edit", "Edit roles and their permissions"),
     ("roles.delete", "Delete roles"),
+    ("logs.view", "View activity and application logs"),
+    ("logs.manage", "Manage log sources and API keys"),
 ];
 
 const ROLES: &[(&str, &str, &[&str])] = &[
@@ -29,12 +31,14 @@ const ROLES: &[(&str, &str, &[&str])] = &[
             "roles.create",
             "roles.edit",
             "roles.delete",
+            "logs.view",
+            "logs.manage",
         ],
     ),
     (
         "Manager",
         "Monitors users and reports",
-        &["dashboard.view", "analytics.view", "users.view"],
+        &["dashboard.view", "analytics.view", "users.view", "logs.view"],
     ),
     ("Viewer", "Read-only dashboard access", &["dashboard.view"]),
 ];

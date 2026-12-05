@@ -1,5 +1,8 @@
 pub mod analytics;
+pub mod api;
 pub mod dashboard;
+pub mod log_sources;
+pub mod logs;
 pub mod roles;
 pub mod session;
 pub mod settings;

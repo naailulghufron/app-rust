@@ -3,7 +3,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::update;
 use laravel::prelude::*;
 
-use crate::models::User;
+use crate::models::{LogEntry, User};
 
 #[laravel::input(fills = User)]
 #[validate(authenticated)]
@@ -24,6 +24,7 @@ pub async fn update(
     Valid(input): Valid<UpdateProfile>,
 ) -> laravel::Result<Redirect> {
     update!(user { ..input }).await?;
+    LogEntry::activity(Some(&user), "profile.updated", "Updated profile").await?;
 
     inertia::flash("toast", "Profile updated.")?;
 

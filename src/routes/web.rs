@@ -2,7 +2,9 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 
-use crate::http::handlers::{analytics, dashboard, roles, session, settings, user_roles, users, welcome};
+use crate::http::handlers::{
+    analytics, dashboard, log_sources, logs, roles, session, settings, user_roles, users, welcome,
+};
 use crate::http::middleware::permission;
 
 pub fn routes(route: &mut Router) {
@@ -45,6 +47,17 @@ pub fn routes(route: &mut Router) {
         route
             .delete("/roles/{role}", roles::destroy)
             .middleware(permission("roles.delete"));
+
+        route.get("/logs", logs::index).middleware(permission("logs.view"));
+        route
+            .get("/logs/sources", log_sources::index)
+            .middleware(permission("logs.manage"));
+        route
+            .post("/logs/sources", log_sources::store)
+            .middleware(permission("logs.manage"));
+        route
+            .delete("/logs/sources/{log_source}", log_sources::destroy)
+            .middleware(permission("logs.manage"));
 
         route.get("/settings", async || Redirect::to("/settings/profile"));
         route.get("/settings/profile", settings::profile::edit);

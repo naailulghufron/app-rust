@@ -26,6 +26,10 @@ const sections = computed(() =>
                 ],
             },
             {
+                label: 'Monitoring',
+                items: [{ label: 'Logs', href: '/logs', icon: 'list', permission: 'logs.view' }],
+            },
+            {
                 label: 'Administration',
                 items: [
                     { label: 'Users', href: '/users', icon: 'users', permission: 'users.view' },

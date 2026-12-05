@@ -1,10 +1,12 @@
+use laravel::auth::Authenticated;
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
 use laravel::validation::invalid;
+use serde_json::json;
 
 use crate::http::handlers::roles;
-use crate::models::{Permission, Role};
+use crate::models::{LogEntry, Permission, Role, User};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -35,7 +37,10 @@ pub async fn create() -> laravel::Result<Page> {
     ))
 }
 
-pub async fn store(Valid(form): Valid<RoleForm>) -> laravel::Result<Redirect> {
+pub async fn store(
+    Authenticated(user): Authenticated<User>,
+    Valid(form): Valid<RoleForm>,
+) -> laravel::Result<Redirect> {
     ensure_unique_name(&form.name, None).await?;
 
     let role = create!(Role {
@@ -44,6 +49,14 @@ pub async fn store(Valid(form): Valid<RoleForm>) -> laravel::Result<Redirect> {
     })
     .await?;
     role.permissions().sync(&form.permission_ids).await?;
+
+    LogEntry::activity_with(
+        Some(&user),
+        "role.created",
+        format!("Created role {}", role.name),
+        json!({ "role_id": role.id, "permission_ids": form.permission_ids }),
+    )
+    .await?;
 
     inertia::flash("toast", "Role created.")?;
 
@@ -65,7 +78,11 @@ pub async fn edit(role: Role) -> laravel::Result<Page> {
     ))
 }
 
-pub async fn update(mut role: Role, Valid(form): Valid<RoleForm>) -> laravel::Result<Redirect> {
+pub async fn update(
+    Authenticated(user): Authenticated<User>,
+    mut role: Role,
+    Valid(form): Valid<RoleForm>,
+) -> laravel::Result<Redirect> {
     laravel::abort_if(role.is_super_admin(), 403)?;
     ensure_unique_name(&form.name, Some(role.id)).await?;
 
@@ -74,17 +91,28 @@ pub async fn update(mut role: Role, Valid(form): Valid<RoleForm>) -> laravel::Re
         description: form.description.as_deref()
     })
     .await?;
-    role.permissions().sync(&form.permission_ids).await?;
+    let changes = role.permissions().sync(&form.permission_ids).await?;
+
+    LogEntry::activity_with(
+        Some(&user),
+        "role.updated",
+        format!("Updated role {}", role.name),
+        json!({ "role_id": role.id, "attached": changes.attached, "detached": changes.detached }),
+    )
+    .await?;
 
     inertia::flash("toast", "Role updated.")?;
 
     Ok(redirect!(roles::index))
 }
 
-pub async fn destroy(role: Role) -> laravel::Result<Redirect> {
+pub async fn destroy(Authenticated(user): Authenticated<User>, role: Role) -> laravel::Result<Redirect> {
     laravel::abort_if(role.is_super_admin(), 403)?;
 
+    let name = role.name.clone();
     role.delete().await?;
+
+    LogEntry::activity_warning(Some(&user), "role.deleted", format!("Deleted role {name}")).await?;
 
     inertia::flash("toast", "Role deleted.")?;
 
