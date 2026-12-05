@@ -7,8 +7,127 @@
 @source not '../../target';
 
 @theme {
-    --font-sans:
-        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
-    --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+    --font-sans: 'Inter', 'Segoe UI', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+/* Semantic tokens: components use these, so dark mode is one override below. */
+@theme inline {
+    --color-page: var(--page);
+    --color-surface: var(--surface);
+    --color-subtle: var(--subtle);
+    --color-line: var(--line);
+    --color-fg: var(--fg);
+    --color-muted: var(--muted);
+    --color-brand: var(--brand);
+    --color-brand-hover: var(--brand-hover);
+    --color-brand-soft: var(--brand-soft);
+    --color-shell: var(--shell);
+}
+
+:root {
+    --page: #f2f4f7;
+    --surface: #ffffff;
+    --subtle: #f7f8fa;
+    --line: #dfe3e8;
+    --fg: #1d2733;
+    --muted: #64707d;
+    --brand: #0a6ed1;
+    --brand-hover: #0858a8;
+    --brand-soft: #e7f1fb;
+    --shell: #1b2430;
+    color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --page: #0e1116;
+        --surface: #161a21;
+        --subtle: #1b2028;
+        --line: #2a313b;
+        --fg: #e4e7eb;
+        --muted: #8a94a1;
+        --brand: #3d8fe0;
+        --brand-hover: #5aa2e8;
+        --brand-soft: #142538;
+        --shell: #0a0d11;
+        color-scheme: dark;
+    }
+}
+
+@layer base {
+    html {
+        font-size: 13px;
+    }
+
+    body {
+        @apply bg-page text-fg antialiased;
+        font-feature-settings: 'cv11', 'ss01';
+    }
+}
+
+@layer components {
+    .panel {
+        @apply rounded border border-line bg-surface;
+    }
+
+    .panel-head {
+        @apply flex h-9 items-center justify-between gap-2 border-b border-line px-3;
+    }
+
+    .panel-title {
+        @apply text-xs font-semibold tracking-wide text-fg uppercase;
+    }
+
+    .btn {
+        @apply inline-flex h-7 items-center justify-center gap-1.5 rounded border border-line bg-surface px-2.5 text-xs font-medium text-fg transition-colors hover:bg-subtle disabled:opacity-50;
+    }
+
+    .btn-primary {
+        @apply border-brand bg-brand text-white hover:border-brand-hover hover:bg-brand-hover;
+    }
+
+    .input {
+        @apply h-7 w-full rounded border border-line bg-surface px-2 text-[13px] text-fg outline-none transition-colors placeholder:text-muted focus:border-brand focus:ring-2 focus:ring-brand/15;
+    }
+
+    .label {
+        @apply text-xs font-medium text-muted;
+    }
+
+    .data-table {
+        @apply w-full border-collapse text-[12.5px];
+    }
+
+    .data-table th {
+        @apply sticky top-0 h-8 border-b border-line bg-subtle px-3 text-left text-[11px] font-semibold tracking-wide whitespace-nowrap text-muted uppercase;
+    }
+
+    .data-table td {
+        @apply h-8 border-b border-line px-3 whitespace-nowrap;
+    }
+
+    .data-table tbody tr {
+        @apply transition-colors hover:bg-brand-soft/60;
+    }
+
+    .data-table tbody tr:last-child td {
+        @apply border-b-0;
+    }
+
+    .badge {
+        @apply inline-flex h-5 items-center gap-1 rounded-sm px-1.5 text-[11px] font-medium;
+    }
+
+    .badge-success {
+        @apply bg-emerald-500/10 text-emerald-700 dark:text-emerald-400;
+    }
+
+    .badge-warning {
+        @apply bg-amber-500/12 text-amber-700 dark:text-amber-400;
+    }
+
+    .avatar {
+        @apply flex shrink-0 items-center justify-center rounded-full bg-brand-soft font-semibold text-brand;
+    }
 }
