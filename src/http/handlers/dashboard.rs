@@ -17,18 +17,11 @@ pub async fn show(_: Authenticated<User>) -> laravel::Result<Page> {
         .count()
         .await?;
 
-    let recent_signups = User::query()
-        .filter(User::created_at.ge(two_weeks_ago))
-        .get()
-        .await?;
+    let recent_signups = User::query().filter(User::created_at.ge(two_weeks_ago)).get().await?;
     let signups: Vec<Timestamp> = recent_signups.iter().map(|user| user.created_at).collect();
     let new_this_week = signups.iter().filter(|at| **at >= week_ago).count();
 
-    let recent_users = User::query()
-        .order_by(User::created_at.desc())
-        .limit(6)
-        .get()
-        .await?;
+    let recent_users = User::query().order_by(User::created_at.desc()).limit(6).get().await?;
 
     Ok(inertia::render(
         "Dashboard",

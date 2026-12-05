@@ -1,15 +1,18 @@
 <script setup lang="ts">
-import { Head, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { ref, watch } from 'vue';
 
 import Icon from '../../components/Icon.vue';
 import Pagination from '../../components/Pagination.vue';
 import UserRow from '../../components/UserRow.vue';
+import { usePermissions } from '../../composables/usePermissions';
 import AppLayout from '../../layouts/AppLayout.vue';
-import type { Paginator, User } from '../../types';
+import type { Paginator, SharedProps, User } from '../../types';
 
 const props = defineProps<{ users: Paginator<User>; filters: { search: string } }>();
 
+const { can } = usePermissions();
+const currentUserId = usePage<SharedProps>().props.auth.user?.id;
 const search = ref(props.filters.search);
 let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -41,14 +44,26 @@ watch(search, (value) => {
                             <th>ID</th>
                             <th>Name</th>
                             <th>Email</th>
+                            <th>Roles</th>
                             <th>Status</th>
                             <th class="text-right">Joined</th>
+                            <th v-if="can('users.edit')" class="w-24" />
                         </tr>
                     </thead>
                     <tbody>
-                        <UserRow v-for="user in users.data" :key="user.id" :user="user" />
+                        <UserRow v-for="user in users.data" :key="user.id" :user="user">
+                            <td v-if="can('users.edit')" class="text-right">
+                                <Link
+                                    v-if="user.id !== currentUserId"
+                                    :href="`/users/${user.id}/roles`"
+                                    class="text-xs font-medium text-brand hover:underline"
+                                >
+                                    Assign roles
+                                </Link>
+                            </td>
+                        </UserRow>
                         <tr v-if="!users.data.length">
-                            <td colspan="5" class="h-20 text-center text-muted">No records match the filter.</td>
+                            <td colspan="7" class="h-20 text-center text-muted">No records match the filter.</td>
                         </tr>
                     </tbody>
                 </table>

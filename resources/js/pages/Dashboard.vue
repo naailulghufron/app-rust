@@ -5,6 +5,7 @@ import { computed } from 'vue';
 import Kpi from '../components/Kpi.vue';
 import SignupChart from '../components/SignupChart.vue';
 import UserRow from '../components/UserRow.vue';
+import { usePermissions } from '../composables/usePermissions';
 import AppLayout from '../layouts/AppLayout.vue';
 import type { User } from '../types';
 
@@ -26,6 +27,8 @@ const weekTrend = computed(() => {
     return Math.round(((props.newThisWeek - props.newLastWeek) / props.newLastWeek) * 100);
 });
 
+const { can } = usePermissions();
+
 const pending = computed(() => props.totalUsers - props.verifiedUsers);
 </script>
 
@@ -34,8 +37,8 @@ const pending = computed(() => props.totalUsers - props.verifiedUsers);
         <Head title="Dashboard" />
 
         <template #actions>
-            <Link href="/analytics" class="btn">View analytics</Link>
-            <Link href="/users" class="btn btn-primary">Manage users</Link>
+            <Link v-if="can('analytics.view')" href="/analytics" class="btn">View analytics</Link>
+            <Link v-if="can('users.view')" href="/users" class="btn btn-primary">Manage users</Link>
         </template>
 
         <div class="flex flex-col gap-3">

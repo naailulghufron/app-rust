@@ -14,7 +14,7 @@ pub struct UserFilters {
 }
 
 pub async fn index(_: Authenticated<User>, Query(filters): Query<UserFilters>) -> laravel::Result<Page> {
-    let mut users = User::query().order_by(User::created_at.desc());
+    let mut users = User::query().with(User::roles).order_by(User::created_at.desc());
 
     if !filters.search.is_empty() {
         let term = format!("%{}%", filters.search);

@@ -3,6 +3,8 @@ import { Link, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 import Icon from '../components/Icon.vue';
+import Toast from '../components/Toast.vue';
+import { usePermissions } from '../composables/usePermissions';
 import type { SharedProps } from '../types';
 
 defineProps<{ title: string; breadcrumbs?: string[] }>();
@@ -11,22 +13,34 @@ const page = usePage<SharedProps>();
 const user = computed(() => page.props.auth.user);
 const sidebarOpen = ref(false);
 
-const sections = [
-    {
-        label: 'Overview',
-        items: [
-            { label: 'Dashboard', href: '/dashboard', icon: 'home' },
-            { label: 'Analytics', href: '/analytics', icon: 'chart' },
-        ],
-    },
-    {
-        label: 'Administration',
-        items: [
-            { label: 'Users', href: '/users', icon: 'users' },
-            { label: 'Settings', href: '/settings', icon: 'settings' },
-        ],
-    },
-] as const;
+const { can } = usePermissions();
+
+const sections = computed(() =>
+    (
+        [
+            {
+                label: 'Overview',
+                items: [
+                    { label: 'Dashboard', href: '/dashboard', icon: 'home', permission: 'dashboard.view' },
+                    { label: 'Analytics', href: '/analytics', icon: 'chart', permission: 'analytics.view' },
+                ],
+            },
+            {
+                label: 'Administration',
+                items: [
+                    { label: 'Users', href: '/users', icon: 'users', permission: 'users.view' },
+                    { label: 'Roles', href: '/roles', icon: 'shield', permission: 'roles.view' },
+                    { label: 'Settings', href: '/settings', icon: 'settings', permission: null },
+                ],
+            },
+        ] as const
+    )
+        .map((section) => ({
+            ...section,
+            items: section.items.filter((item) => !item.permission || can(item.permission)),
+        }))
+        .filter((section) => section.items.length),
+);
 
 const isActive = (href: string) => page.url.startsWith(href);
 const initials = (name: string) =>
@@ -102,7 +116,7 @@ const initials = (name: string) =>
                                 ? 'border-brand bg-brand-soft font-medium text-brand'
                                 : 'border-transparent text-fg/80 hover:bg-subtle hover:text-fg'
                         "
-                        class="flex h-8 items-center gap-2.5 border-l-2 px-4 text-[13px] transition-colors"
+                        class="flex h-8 items-center gap-2.5 border-l-2 px-4 text-[13px] whitespace-nowrap transition-colors"
                     >
                         <Icon :name="item.icon" class="size-4 opacity-80" />
                         {{ item.label }}
@@ -127,6 +141,7 @@ const initials = (name: string) =>
                 <div class="p-5">
                     <slot />
                 </div>
+                <Toast />
             </main>
         </div>
     </div>

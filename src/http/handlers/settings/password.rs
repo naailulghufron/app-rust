@@ -18,10 +18,7 @@ pub async fn edit(_: Authenticated<User>) -> Page {
     inertia::render("Settings/Password", props! {})
 }
 
-pub async fn update(
-    auth: Auth<User>,
-    Valid(form): Valid<UpdatePassword>,
-) -> laravel::Result<Redirect> {
+pub async fn update(auth: Auth<User>, Valid(form): Valid<UpdatePassword>) -> laravel::Result<Redirect> {
     auth.update_password(&form.password).await?;
 
     inertia::flash("toast", "Password updated.")?;

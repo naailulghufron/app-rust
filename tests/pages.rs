@@ -1,19 +1,25 @@
 use app::models::User;
+use app::testing::user_with_role;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
 #[laravel::test]
 async fn users_can_view_the_user_list(app: Application) -> laravel::Result<()> {
-    let user = create!(User::factory() { name: "Ada Lovelace" }).await?;
+    let user = user_with_role("Admin").await?;
+    create!(User::factory() { name: "Ada Lovelace" }).await?;
 
-    app.get("/users").acting_as(&user).await.assert_ok().assert_see("Ada Lovelace");
+    app.get("/users")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_see("Ada Lovelace");
 
     Ok(())
 }
 
 #[laravel::test]
 async fn the_user_list_can_be_searched(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = user_with_role("Admin").await?;
     create!(User::factory() { name: "Ada Lovelace" }).await?;
     create!(User::factory() { name: "Grace Hopper" }).await?;
 
@@ -29,7 +35,7 @@ async fn the_user_list_can_be_searched(app: Application) -> laravel::Result<()> 
 
 #[laravel::test]
 async fn users_can_view_analytics(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = user_with_role("Admin").await?;
 
     app.get("/analytics").acting_as(&user).await.assert_ok();
 
@@ -45,7 +51,7 @@ async fn guests_cannot_view_app_pages(app: Application) {
 
 #[laravel::test]
 async fn users_can_update_their_profile(app: Application) -> laravel::Result<()> {
-    let user = User::factory().create().await?;
+    let user = user_with_role("Admin").await?;
 
     app.put("/settings/profile")
         .acting_as(&user)

@@ -2,7 +2,8 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 
-use crate::http::handlers::{analytics, dashboard, session, settings, users, welcome};
+use crate::http::handlers::{analytics, dashboard, roles, session, settings, user_roles, users, welcome};
+use crate::http::middleware::permission;
 
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
@@ -13,9 +14,38 @@ pub fn routes(route: &mut Router) {
     });
 
     route.middleware(Authenticate).group(|route| {
-        route.get("/dashboard", dashboard::show);
-        route.get("/users", users::index);
-        route.get("/analytics", analytics::show);
+        route
+            .get("/dashboard", dashboard::show)
+            .middleware(permission("dashboard.view"));
+        route
+            .get("/analytics", analytics::show)
+            .middleware(permission("analytics.view"));
+
+        route.get("/users", users::index).middleware(permission("users.view"));
+        route
+            .get("/users/{user}/roles", user_roles::edit)
+            .middleware(permission("users.edit"));
+        route
+            .put("/users/{user}/roles", user_roles::update)
+            .middleware(permission("users.edit"));
+
+        route.get("/roles", roles::index).middleware(permission("roles.view"));
+        route
+            .get("/roles/create", roles::create)
+            .middleware(permission("roles.create"));
+        route
+            .post("/roles", roles::store)
+            .middleware(permission("roles.create"));
+        route
+            .get("/roles/{role}/edit", roles::edit)
+            .middleware(permission("roles.edit"));
+        route
+            .put("/roles/{role}", roles::update)
+            .middleware(permission("roles.edit"));
+        route
+            .delete("/roles/{role}", roles::destroy)
+            .middleware(permission("roles.delete"));
+
         route.get("/settings", async || Redirect::to("/settings/profile"));
         route.get("/settings/profile", settings::profile::edit);
         route.put("/settings/profile", settings::profile::update);

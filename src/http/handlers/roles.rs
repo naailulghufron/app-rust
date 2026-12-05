@@ -1,0 +1,110 @@
+use laravel::inertia::{self, Page, props};
+use laravel::model::{create, update};
+use laravel::prelude::*;
+use laravel::validation::invalid;
+
+use crate::http::handlers::roles;
+use crate::models::{Permission, Role};
+
+#[laravel::input]
+#[validate(authenticated)]
+pub struct RoleForm {
+    #[validate(required, max_length(100))]
+    name: String,
+    #[validate(max_length(255))]
+    description: Option<String>,
+    #[serde(default)]
+    #[validate(each(exists(Permission::id)))]
+    permission_ids: Vec<u64>,
+}
+
+pub async fn index() -> laravel::Result<Page> {
+    let roles = Role::query()
+        .with_count((Role::permissions, Role::users))
+        .order_by(Role::name)
+        .get()
+        .await?;
+
+    Ok(inertia::render("Roles/Index", props! { roles }))
+}
+
+pub async fn create() -> laravel::Result<Page> {
+    Ok(inertia::render(
+        "Roles/Form",
+        props! { role => None::<Role>, permissions => all_permissions().await?, granted => Vec::<u64>::new() },
+    ))
+}
+
+pub async fn store(Valid(form): Valid<RoleForm>) -> laravel::Result<Redirect> {
+    ensure_unique_name(&form.name, None).await?;
+
+    let role = create!(Role {
+        name: &form.name,
+        description: form.description.as_deref()
+    })
+    .await?;
+    role.permissions().sync(&form.permission_ids).await?;
+
+    inertia::flash("toast", "Role created.")?;
+
+    Ok(redirect!(roles::index))
+}
+
+pub async fn edit(role: Role) -> laravel::Result<Page> {
+    let granted: Vec<u64> = role
+        .permissions()
+        .get()
+        .await?
+        .iter()
+        .map(|permission| permission.id)
+        .collect();
+
+    Ok(inertia::render(
+        "Roles/Form",
+        props! { role, permissions => all_permissions().await?, granted },
+    ))
+}
+
+pub async fn update(mut role: Role, Valid(form): Valid<RoleForm>) -> laravel::Result<Redirect> {
+    laravel::abort_if(role.is_super_admin(), 403)?;
+    ensure_unique_name(&form.name, Some(role.id)).await?;
+
+    update!(role {
+        name: &form.name,
+        description: form.description.as_deref()
+    })
+    .await?;
+    role.permissions().sync(&form.permission_ids).await?;
+
+    inertia::flash("toast", "Role updated.")?;
+
+    Ok(redirect!(roles::index))
+}
+
+pub async fn destroy(role: Role) -> laravel::Result<Redirect> {
+    laravel::abort_if(role.is_super_admin(), 403)?;
+
+    role.delete().await?;
+
+    inertia::flash("toast", "Role deleted.")?;
+
+    Ok(redirect!(roles::index))
+}
+
+async fn all_permissions() -> laravel::Result<Vec<Permission>> {
+    Permission::query().order_by(Permission::name).get().await
+}
+
+async fn ensure_unique_name(name: &str, except: Option<u64>) -> laravel::Result<()> {
+    let mut taken = Role::query().filter(Role::name.eq(name));
+
+    if let Some(id) = except {
+        taken = taken.filter(Role::id.ne(id));
+    }
+
+    if taken.exists().await? {
+        invalid!(name => "This role name is already taken.");
+    }
+
+    Ok(())
+}

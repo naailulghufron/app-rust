@@ -17,6 +17,14 @@ const date = (at: string) =>
             </div>
         </td>
         <td class="text-muted">{{ user.email }}</td>
+        <td v-if="user.roles">
+            <div class="flex gap-1">
+                <span v-for="role in user.roles" :key="role.id" class="badge bg-brand-soft text-brand">{{
+                    role.name
+                }}</span>
+                <span v-if="!user.roles.length" class="text-muted">—</span>
+            </div>
+        </td>
         <td>
             <span :class="user.email_verified_at ? 'badge-success' : 'badge-warning'" class="badge">
                 <span class="size-1.5 rounded-full bg-current" />
@@ -24,5 +32,6 @@ const date = (at: string) =>
             </span>
         </td>
         <td class="text-right text-muted tabular-nums">{{ date(user.created_at) }}</td>
+        <slot />
     </tr>
 </template>

@@ -1,7 +1,10 @@
 use laravel::auth::{Authenticatable, RememberToken};
 use laravel::hash::PasswordHash;
-use laravel::model::{Faker, IntoCreate, create, factory, model};
+use laravel::model::{BelongsToMany, Faker, IntoCreate, create, factory, model};
+use laravel::prelude::*;
 use laravel::time::Timestamp;
+
+use crate::models::{Permission, Role, SUPER_ADMIN};
 
 #[model]
 #[derive(Authenticatable)]
@@ -16,6 +19,66 @@ pub struct User {
     pub remember_token: Option<RememberToken>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+
+    #[belongs_to_many]
+    pub roles: BelongsToMany<Role>,
+    #[belongs_to_many]
+    pub permissions: BelongsToMany<Permission>,
+}
+
+impl User {
+    pub async fn has_role(&self, name: &str) -> laravel::Result<bool> {
+        self.roles().query().filter(Role::name.eq(name)).exists().await
+    }
+
+    pub async fn is_super_admin(&self) -> laravel::Result<bool> {
+        self.has_role(SUPER_ADMIN).await
+    }
+
+    /// Checks a permission granted directly or through any of the user's roles.
+    pub async fn has_permission_to(&self, name: &str) -> laravel::Result<bool> {
+        if self.is_super_admin().await? {
+            return Ok(true);
+        }
+
+        Permission::query()
+            .filter(Permission::name.eq(name) & self.grants())
+            .exists()
+            .await
+    }
+
+    /// Every permission name the user holds, directly or through roles.
+    pub async fn permission_names(&self) -> laravel::Result<Vec<String>> {
+        let permissions = if self.is_super_admin().await? {
+            Permission::query().get().await?
+        } else {
+            Permission::query().filter(self.grants()).get().await?
+        };
+
+        Ok(permissions.into_iter().map(|permission| permission.name).collect())
+    }
+
+    pub async fn role_names(&self) -> laravel::Result<Vec<String>> {
+        let roles = self.roles().query().order_by(Role::name).get().await?;
+
+        Ok(roles.into_iter().map(|role| role.name).collect())
+    }
+
+    pub async fn assign_role(&self, name: &str) -> laravel::Result<()> {
+        if self.has_role(name).await? {
+            return Ok(());
+        }
+
+        let role = Role::query().filter(Role::name.eq(name)).first_or_fail().await?;
+        self.roles().attach(&role).await?;
+
+        Ok(())
+    }
+
+    fn grants(&self) -> laravel::db::Condition {
+        Permission::users.exists_where(User::id.eq(self.id))
+            | Permission::roles.exists_where(Role::users.exists_where(User::id.eq(self.id)))
+    }
 }
 
 #[factory(User)]
