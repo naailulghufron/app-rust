@@ -1,9 +1,9 @@
-use laravel::model::{row, update};
+use laravel::model::update;
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use serde_json::{Value, json};
 
-use crate::models::{LogEntry, LogSource};
+use crate::models::{LogEntry, LogSource, NewLogEntry};
 
 #[laravel::input]
 #[validate(anyone)]
@@ -44,10 +44,12 @@ pub async fn store(request: Request) -> laravel::Result<Response> {
     let now = laravel::now().timestamp();
     let count = input.logs.len();
 
-    let rows = input.logs.into_iter().map(|log| {
-        row!(LogEntry {
+    let entries = input
+        .logs
+        .into_iter()
+        .map(|log| NewLogEntry {
             log_source_id: Some(source.id),
-            user_id: None::<u64>,
+            user_id: None,
             level: log.level,
             channel: log.channel.unwrap_or_else(|| "app".into()),
             event: log.event,
@@ -56,9 +58,9 @@ pub async fn store(request: Request) -> laravel::Result<Response> {
             ip_address: Some(ip.clone()),
             logged_at: log.timestamp.unwrap_or(now),
         })
-    });
+        .collect();
 
-    LogEntry::insert(rows).await?;
+    LogEntry::append(entries).await?;
     update!(source {
         last_seen_at: Some(now)
     })

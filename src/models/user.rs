@@ -19,6 +19,17 @@ pub struct User {
     pub remember_token: Option<RememberToken>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    #[default]
+    pub is_active: bool,
+    #[default]
+    pub must_change_password: bool,
+    #[default]
+    #[serde(skip)]
+    pub failed_login_attempts: i32,
+    pub locked_until: Option<Timestamp>,
+    pub last_login_at: Option<Timestamp>,
+    pub last_login_ip: Option<String>,
+    pub password_changed_at: Option<Timestamp>,
 
     #[belongs_to_many]
     pub roles: BelongsToMany<Role>,
@@ -26,7 +37,16 @@ pub struct User {
     pub permissions: BelongsToMany<Permission>,
 }
 
+/// Failed logins in a row that lock an account, and for how long.
+pub const MAX_FAILED_LOGINS: i32 = 5;
+pub const LOCKOUT_MINUTES: i64 = 15;
+
 impl User {
+    pub fn is_locked(&self) -> bool {
+        self.locked_until
+            .is_some_and(|until| until > laravel::now().timestamp())
+    }
+
     pub async fn has_role(&self, name: &str) -> laravel::Result<bool> {
         self.roles().query().filter(Role::name.eq(name)).exists().await
     }

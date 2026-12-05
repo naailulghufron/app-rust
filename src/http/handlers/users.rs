@@ -31,6 +31,10 @@ pub struct StoreUser {
     #[serde(default)]
     verified: bool,
     #[serde(default)]
+    active: bool,
+    #[serde(default)]
+    must_change_password: bool,
+    #[serde(default)]
     #[validate(bail, max_items(20), each(exists(Role::id)))]
     role_ids: Vec<u64>,
 }
@@ -48,6 +52,12 @@ pub struct UpdateUser {
     password: Option<Password>,
     #[serde(default)]
     verified: bool,
+    #[serde(default)]
+    active: bool,
+    #[serde(default)]
+    must_change_password: bool,
+    #[serde(default)]
+    unlock: bool,
     #[serde(default)]
     #[validate(bail, max_items(20), each(exists(Role::id)))]
     role_ids: Vec<u64>,
@@ -84,6 +94,9 @@ pub async fn store(
         email: &form.email,
         password: &form.password,
         email_verified_at: verified_at(form.verified, None),
+        is_active: form.active,
+        must_change_password: form.must_change_password,
+        password_changed_at: Some(laravel::now().timestamp()),
     })
     .await?;
     user.roles().sync(&form.role_ids).await?;
@@ -118,16 +131,33 @@ pub async fn update(
 ) -> laravel::Result<Redirect> {
     guard_super_admin_target(&current, &user).await?;
 
+    // Disabling yourself would end your own session mid-request.
+    let active = form.active || current.id == user.id;
     let verified = verified_at(form.verified, user.email_verified_at);
     update!(user {
         name: &form.name,
         email: &form.email,
-        email_verified_at: verified
+        email_verified_at: verified,
+        is_active: active,
+        must_change_password: form.must_change_password,
     })
     .await?;
 
     if let Some(password) = &form.password {
-        update!(user { password: password }).await?;
+        update!(user {
+            password: password,
+            password_changed_at: Some(laravel::now().timestamp())
+        })
+        .await?;
+    }
+
+    if form.unlock && user.locked_until.is_some() {
+        update!(user {
+            locked_until: None::<Timestamp>,
+            failed_login_attempts: 0
+        })
+        .await?;
+        LogEntry::activity(Some(&current), "user.unlocked", format!("Unlocked user {}", user.email)).await?;
     }
 
     // Changing your own roles could lock you out of user management.
@@ -145,6 +175,8 @@ pub async fn update(
         json!({
             "user_id": user.id,
             "password_changed": form.password.is_some(),
+            "active": active,
+            "must_change_password": form.must_change_password,
             "roles_attached": changes.as_ref().map(|changes| &changes.attached),
             "roles_detached": changes.as_ref().map(|changes| &changes.detached),
         }),

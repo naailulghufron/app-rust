@@ -62,12 +62,13 @@ watch(search, (value) => {
                             <th>Email</th>
                             <th>Roles</th>
                             <th>Status</th>
+                            <th>Last login</th>
                             <th class="text-right">Joined</th>
                             <th v-if="canAct" class="w-16" />
                         </tr>
                     </thead>
                     <tbody>
-                        <UserRow v-for="user in users.data" :key="user.id" :user="user">
+                        <UserRow v-for="user in users.data" :key="user.id" :user="user" show-login>
                             <td v-if="canAct" class="text-right">
                                 <div v-if="manageable(user)" class="flex justify-end gap-0.5">
                                     <Link
@@ -90,7 +91,7 @@ watch(search, (value) => {
                             </td>
                         </UserRow>
                         <tr v-if="!users.data.length">
-                            <td colspan="7" class="h-20 text-center text-muted">No records match the filter.</td>
+                            <td colspan="8" class="h-20 text-center text-muted">No records match the filter.</td>
                         </tr>
                     </tbody>
                 </table>

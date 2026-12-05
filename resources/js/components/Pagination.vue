@@ -4,6 +4,9 @@ import { Link } from '@inertiajs/vue3';
 import type { PaginationLink } from '../types';
 
 defineProps<{ links: PaginationLink[] }>();
+
+// Labels arrive with HTML entities; decode the two the paginator uses instead of rendering HTML (no v-html).
+const label = (text: string) => text.replace('&laquo;', '«').replace('&raquo;', '»');
 </script>
 
 <template>
@@ -19,13 +22,12 @@ defineProps<{ links: PaginationLink[] }>();
                         : 'border-transparent text-fg hover:border-line hover:bg-subtle'
                 "
                 class="flex h-6 min-w-6 items-center justify-center rounded border px-1.5 text-xs tabular-nums"
-                v-html="link.label"
-            />
-            <span
-                v-else
-                class="flex h-6 min-w-6 items-center justify-center px-1.5 text-xs text-muted/50"
-                v-html="link.label"
-            />
+            >
+                {{ label(link.label) }}
+            </Link>
+            <span v-else class="flex h-6 min-w-6 items-center justify-center px-1.5 text-xs text-muted/50">
+                {{ label(link.label) }}
+            </span>
         </template>
     </nav>
 </template>

@@ -3,20 +3,20 @@ use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    analytics, backup_restores, backup_schedules, backup_uploads, backups, dashboard, log_sources, logs, roles,
-    session, settings, user_options, users, welcome,
+    analytics, backup_restores, backup_schedules, backup_uploads, backups, dashboard, log_sources, log_verifications,
+    logs, roles, session, settings, user_options, users,
 };
-use crate::http::middleware::permission;
+use crate::http::middleware::{account_guard, permission};
 
 pub fn routes(route: &mut Router) {
-    route.get("/", welcome::show);
+    route.get("/", async || Redirect::to("/dashboard"));
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", session::create);
         route.post("/login", session::store);
     });
 
-    route.middleware(Authenticate).group(|route| {
+    route.middleware(Authenticate).middleware(account_guard).group(|route| {
         route
             .get("/dashboard", dashboard::show)
             .middleware(permission("dashboard.view"));
@@ -62,6 +62,9 @@ pub fn routes(route: &mut Router) {
             .middleware(permission("roles.delete"));
 
         route.get("/logs", logs::index).middleware(permission("logs.view"));
+        route
+            .post("/logs/verification", log_verifications::store)
+            .middleware(permission("logs.view"));
         route
             .get("/logs/sources", log_sources::index)
             .middleware(permission("logs.manage"));

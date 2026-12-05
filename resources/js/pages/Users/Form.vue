@@ -18,6 +18,9 @@ const form = useForm({
     password: '',
     password_confirmation: '',
     verified: props.user ? props.user.email_verified_at !== null : true,
+    active: props.user?.is_active ?? true,
+    must_change_password: props.user?.must_change_password ?? true,
+    unlock: false,
     role_ids: [...props.assigned],
 });
 
@@ -31,6 +34,8 @@ const submit = () =>
     props.user
         ? form.put(`/users/${props.user.id}`, { onFinish: () => form.reset('password', 'password_confirmation') })
         : form.post('/users', { onFinish: () => form.reset('password', 'password_confirmation') });
+
+const locked = computed(() => props.user?.locked_until && new Date(props.user.locked_until) > new Date());
 
 const field = 'grid items-start gap-1 sm:grid-cols-[10rem_1fr] sm:gap-3';
 </script>
@@ -62,6 +67,28 @@ const field = 'grid items-start gap-1 sm:grid-cols-[10rem_1fr] sm:gap-3';
                             <span v-if="form.errors.email" class="text-[11.5px] text-rose-600">{{
                                 form.errors.email
                             }}</span>
+                        </span>
+                    </label>
+                    <label :class="field">
+                        <span class="label sm:pt-1.5">Status</span>
+                        <span class="flex h-7 items-center gap-2 text-[13px]">
+                            <input
+                                v-model="form.active"
+                                type="checkbox"
+                                class="size-3.5 accent-brand"
+                                :disabled="isSelf"
+                            />
+                            <span class="text-muted">Active — disabled accounts can't sign in and are signed out</span>
+                        </span>
+                    </label>
+                    <label v-if="locked" :class="field">
+                        <span class="label sm:pt-1.5">Locked</span>
+                        <span class="flex h-7 items-center gap-2 text-[13px]">
+                            <input v-model="form.unlock" type="checkbox" class="size-3.5 accent-brand" />
+                            <span class="text-rose-600">
+                                Locked after failed logins until {{ new Date(user!.locked_until!).toLocaleString() }}.
+                                Tick to unlock.
+                            </span>
                         </span>
                     </label>
                     <label :class="field">
@@ -103,6 +130,16 @@ const field = 'grid items-start gap-1 sm:grid-cols-[10rem_1fr] sm:gap-3';
                             autocomplete="new-password"
                         />
                     </label>
+                    <label :class="field">
+                        <span class="label sm:pt-1.5">At next login</span>
+                        <span class="flex h-7 items-center gap-2 text-[13px]">
+                            <input v-model="form.must_change_password" type="checkbox" class="size-3.5 accent-brand" />
+                            <span class="text-muted">Require the user to choose a new password</span>
+                        </span>
+                    </label>
+                    <p class="text-[11.5px] text-muted sm:pl-[10.75rem]">
+                        At least 12 characters with upper and lower case letters, a number and a symbol.
+                    </p>
                 </div>
             </section>
 

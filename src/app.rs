@@ -1,7 +1,8 @@
 use laravel::foundation::ApplicationBuilder;
+use laravel::validation::PasswordRule;
 use laravel::{Application, inertia, model};
 
-use crate::http::middleware::{HandleInertiaRequests, example_middleware};
+use crate::http::middleware::{HandleInertiaRequests, example_middleware, security_headers};
 use crate::models::User;
 use crate::routes;
 
@@ -11,6 +12,10 @@ pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .with_migrations(migrations())
         .with_schema(laravel::db::schema!("database/schema"))
+        // ISO 27001 A.5.17 / A.8.5: one password policy for every form that sets a password.
+        .with_services(|app| {
+            app.instance(PasswordRule::min(12).letters().mixed_case().numbers().symbols());
+        })
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
         })
@@ -24,7 +29,8 @@ pub fn configure() -> ApplicationBuilder {
         .with_middleware(|middleware, _| {
             middleware.web(|web| {
                 web.append(inertia::middleware(HandleInertiaRequests))
-                    .append(example_middleware);
+                    .append(example_middleware)
+                    .append(security_headers);
             });
         })
 }

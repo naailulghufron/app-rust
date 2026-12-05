@@ -1,3 +1,5 @@
+#![forbid(unsafe_code)]
+
 mod app;
 pub mod backups;
 pub mod config;

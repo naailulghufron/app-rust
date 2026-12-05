@@ -3,9 +3,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Read;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as BASE64;
 use flate2::Compression;
 use flate2::read::GzDecoder;
 use flate2::write::GzEncoder;
+use laravel::crypt;
 use laravel::db::{
     self,
     sqlx::{self, AssertSqlSafe, Connection, Postgres, Row},
@@ -57,6 +60,21 @@ struct Archive {
     #[serde(flatten)]
     header: Header,
     tables: BTreeMap<String, Box<RawValue>>,
+}
+
+/// Accepts encrypted backups and, for older files, plain gzip.
+fn decrypt(bytes: &[u8]) -> laravel::Result<Vec<u8>> {
+    if bytes.starts_with(&[0x1f, 0x8b]) {
+        return Ok(bytes.to_vec());
+    }
+
+    let text = std::str::from_utf8(bytes).map_err(|_| laravel::Error::msg("The file is not a valid backup."))?;
+    let encoded = crypt::decrypt_string(text.trim())
+        .map_err(|_| laravel::Error::msg("This backup can't be decrypted. It was made with a different APP_KEY."))?;
+
+    BASE64
+        .decode(encoded)
+        .map_err(|_| laravel::Error::msg("The file is not a valid backup."))
 }
 
 pub fn is_valid_name(name: &str) -> bool {
@@ -129,7 +147,9 @@ pub async fn create() -> laravel::Result<String> {
 
     let mut encoder = GzEncoder::new(Vec::new(), Compression::default());
     serde_json::to_writer(&mut encoder, &dump)?;
-    let bytes = encoder.finish()?;
+    let compressed = encoder.finish()?;
+    // ISO 27001 A.8.13 / A.8.24: backups hold password hashes and personal data, so encrypt them at rest.
+    let bytes = crypt::encrypt_string(&BASE64.encode(compressed))?;
 
     let name = format!("backup-{}.json.gz", now.strftime("%Y%m%d-%H%M%S"));
     storage::put(&path(&name), bytes).await?;
@@ -139,9 +159,9 @@ pub async fn create() -> laravel::Result<String> {
 
 /// Replaces all application data with the archive's contents in one transaction.
 pub async fn restore(name: &str) -> laravel::Result<()> {
-    let compressed = storage::get_with_limit(&path(name), MAX_SIZE).await?;
+    let compressed = decrypt(&storage::get_with_limit(&path(name), MAX_SIZE).await?)?;
     let mut json = String::new();
-    GzDecoder::new(compressed.as_ref())
+    GzDecoder::new(compressed.as_slice())
         .read_to_string(&mut json)
         .map_err(|_| laravel::Error::msg("The file is not a valid gzip backup."))?;
     let archive: Archive =

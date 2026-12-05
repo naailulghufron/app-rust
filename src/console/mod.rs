@@ -1,17 +1,19 @@
 mod backup;
 mod inspire;
+mod logs;
 
 use laravel::prelude::*;
 use laravel::schedule::{self, Schedule};
 
 use crate::backups;
-use crate::models::{BackupSchedule, LogEntry};
+use crate::models::{BackupSchedule, ChainStatus, LogEntry};
 use laravel::model::update;
 
 #[schedule::tasks]
 fn schedule(schedule: &mut Schedule) {
     schedule.command("inspire").hourly();
     schedule.call(prune_logs).daily();
+    schedule.call(verify_logs).daily_at("02:00");
     schedule.call(scheduled_backup).every_minute();
 }
 
@@ -57,6 +59,21 @@ async fn scheduled_backup() -> laravel::Result<()> {
             .await
         }
     }
+}
+
+/// Raises a critical entry if someone tampered with the audit log (ISO 27001 A.8.15).
+async fn verify_logs() -> laravel::Result<()> {
+    if let ChainStatus::Broken { entry_id, .. } = LogEntry::verify_chain().await? {
+        tracing::error!(entry_id, "audit log hash chain broken");
+        LogEntry::activity_warning(
+            None,
+            "logs.tampered",
+            format!("Audit log hash chain broken at entry #{entry_id}"),
+        )
+        .await?;
+    }
+
+    Ok(())
 }
 
 /// Keeps the log table bounded; `LOG_RETENTION_DAYS` overrides the 30-day default.

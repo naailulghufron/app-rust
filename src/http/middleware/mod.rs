@@ -6,7 +6,7 @@ use laravel::prelude::*;
 
 pub use handle_inertia_requests::HandleInertiaRequests;
 
-use crate::models::User;
+use crate::models::{LogEntry, User};
 
 #[middleware]
 pub async fn example_middleware(request: Request, next: Next) -> Response {
@@ -25,7 +25,16 @@ pub async fn permission(
         laravel::abort!(403);
     };
 
-    laravel::abort_unless(user.has_permission_to(name).await?, 403)?;
+    if !user.has_permission_to(name).await? {
+        // ISO 27001 A.8.15 / A.8.16: denied access is evidence of misuse or a misconfigured role.
+        LogEntry::activity_warning(
+            Some(&user),
+            "access.denied",
+            format!("Denied {} (needs {name})", request.path()),
+        )
+        .await?;
+        laravel::abort!(403);
+    }
 
     Ok(next.run(request).await)
 }
@@ -40,4 +49,62 @@ pub async fn role(auth: Auth<User>, request: Request, next: Next, name: &'static
     laravel::abort_unless(user.has_role(name).await?, 403)?;
 
     Ok(next.run(request).await)
+}
+
+/// Ends sessions of disabled accounts and sends users who must change their password to that form.
+#[middleware]
+pub async fn account_guard(auth: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
+    let Some(user) = auth.user().await? else {
+        return Ok(next.run(request).await);
+    };
+
+    if !user.is_active {
+        LogEntry::activity_warning(Some(&user), "auth.disabled_session", "Session ended: account disabled").await?;
+        auth.logout().await?;
+        return Ok(Redirect::to("/login").into_response());
+    }
+
+    let allowed = ["/settings/password", "/logout"];
+    if user.must_change_password && !allowed.contains(&request.path()) {
+        return Ok(Redirect::to("/settings/password").into_response());
+    }
+
+    Ok(next.run(request).await)
+}
+
+/// Headers beyond the framework's defaults, and no caching of signed-in pages (A.8.9, A.8.23).
+#[middleware]
+pub async fn security_headers(request: Request, next: Next) -> Response {
+    let signed_in = request.authenticated().await.unwrap_or(false);
+    let secure = request.is_secure();
+
+    let mut response = next
+        .run(request)
+        .await
+        .with_header("referrer-policy", "strict-origin-when-cross-origin")
+        .with_header(
+            "permissions-policy",
+            "camera=(), microphone=(), geolocation=(), payment=()",
+        )
+        .with_header("cross-origin-opener-policy", "same-origin");
+
+    // ASVS 14.4.3: a strict CSP outside local development, where Vite's dev server runs on another origin.
+    if !laravel::config().app.env.is_local() {
+        response = response.with_header(
+            "content-security-policy",
+            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; \
+             font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; \
+             frame-ancestors 'self'",
+        );
+    }
+
+    if secure {
+        response = response.with_header("strict-transport-security", "max-age=31536000; includeSubDomains");
+    }
+
+    if signed_in {
+        response = response.with_header("cache-control", "no-store, private");
+    }
+
+    response
 }

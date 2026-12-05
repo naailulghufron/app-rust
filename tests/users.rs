@@ -25,6 +25,7 @@ async fn admins_can_create_a_user_with_roles(app: Application) -> laravel::Resul
             ("password", "Secret-Pass-123!"),
             ("password_confirmation", "Secret-Pass-123!"),
             ("verified", "1"),
+            ("active", "1"),
             ("role_ids[]", manager.as_str()),
         ])
         .await
@@ -74,6 +75,7 @@ async fn admins_can_update_a_user_and_keep_the_password(app: Application) -> lar
             ("email", user.email.as_str()),
             ("password", ""),
             ("password_confirmation", ""),
+            ("active", "1"),
             ("role_ids[]", viewer.as_str()),
         ])
         .await

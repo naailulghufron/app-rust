@@ -115,6 +115,9 @@ const reset = () => Object.assign(filters, { source: null, level: null, user: nu
                 Live
                 <span v-if="live" class="size-1.5 animate-pulse rounded-full bg-emerald-500" />
             </label>
+            <button class="btn" title="Check the audit log hash chain" @click="router.post('/logs/verification')">
+                Verify integrity
+            </button>
             <Link v-if="can('logs.manage')" href="/logs/sources" class="btn">Sources &amp; API keys</Link>
         </template>
 
