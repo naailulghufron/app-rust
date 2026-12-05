@@ -26,7 +26,7 @@ const weekdays = computed(() => {
         <div class="flex flex-col gap-3">
             <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
                 <Kpi label="Signups (30d)" :value="signups.length" />
-                <Kpi label="Daily average" :value="(signups.length / 30).toFixed(1)" />
+                <Kpi label="Daily average" :value="$number(signups.length / 30, 1)" />
                 <Kpi label="Verified of new" :value="percent(verifiedSignups, signups.length)" />
                 <Kpi label="Share of all users" :value="percent(signups.length, totalUsers)" />
             </div>
@@ -55,7 +55,7 @@ const weekdays = computed(() => {
                                         <div class="h-full bg-brand" :style="{ width: `${day.share}%` }" />
                                     </div>
                                 </td>
-                                <td class="text-right tabular-nums">{{ day.count }}</td>
+                                <td class="text-right tabular-nums">{{ $number(day.count) }}</td>
                             </tr>
                         </tbody>
                     </table>

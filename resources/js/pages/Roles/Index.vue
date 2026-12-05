@@ -54,7 +54,7 @@ const isSuperAdmin = (role: Role) => role.name === 'Super Admin';
                                 <span v-if="isSuperAdmin(role)" class="badge badge-success">All</span>
                                 <template v-else>{{ role.permissions_count }}</template>
                             </td>
-                            <td class="text-right tabular-nums">{{ role.users_count }}</td>
+                            <td class="text-right tabular-nums">{{ $number(role.users_count) }}</td>
                             <td class="text-right">
                                 <div v-if="!isSuperAdmin(role)" class="flex justify-end gap-0.5">
                                     <Link

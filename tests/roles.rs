@@ -1,4 +1,4 @@
-use app::models::{Permission, Role, User};
+use app::models::{Permission, Role};
 use app::testing::user_with_role;
 use laravel::testing::prelude::*;
 
@@ -99,36 +99,6 @@ async fn the_super_admin_role_cannot_be_deleted(app: Application) -> laravel::Re
 
     app.delete(format!("/roles/{}", role.id))
         .acting_as(&admin)
-        .await
-        .assert_forbidden();
-
-    Ok(())
-}
-
-#[laravel::test]
-async fn admins_can_assign_roles_to_users(app: Application) -> laravel::Result<()> {
-    let admin = user_with_role("Admin").await?;
-    let user = User::factory().create().await?;
-    let manager = Role::query().filter(Role::name.eq("Manager")).first_or_fail().await?;
-
-    app.put(format!("/users/{}/roles", user.id))
-        .acting_as(&admin)
-        .form([("role_ids[]", manager.id.to_string().as_str())])
-        .await
-        .assert_redirect_to("/users");
-
-    assert!(user.has_role("Manager").await?);
-
-    Ok(())
-}
-
-#[laravel::test]
-async fn users_cannot_change_their_own_roles(app: Application) -> laravel::Result<()> {
-    let admin = user_with_role("Admin").await?;
-
-    app.put(format!("/users/{}/roles", admin.id))
-        .acting_as(&admin)
-        .form([("role_ids[]", "1")])
         .await
         .assert_forbidden();
 

@@ -1,11 +1,15 @@
 pub mod analytics;
 pub mod api;
+pub mod backup_restores;
+pub mod backup_schedules;
+pub mod backup_uploads;
+pub mod backups;
 pub mod dashboard;
 pub mod log_sources;
 pub mod logs;
 pub mod roles;
 pub mod session;
 pub mod settings;
-pub mod user_roles;
+pub mod user_options;
 pub mod users;
 pub mod welcome;

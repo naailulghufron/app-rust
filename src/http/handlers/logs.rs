@@ -17,6 +17,8 @@ pub struct LogFilters {
     #[validate(max_length(200))]
     search: String,
     #[default]
+    user: String,
+    #[default]
     from: String,
     #[default]
     to: String,
@@ -35,6 +37,10 @@ pub async fn index(Query(filters): Query<LogFilters>) -> laravel::Result<Page> {
 
     if LEVELS.contains(&filters.level.as_str()) {
         entries = entries.filter(LogEntry::level.eq(filters.level.as_str()));
+    }
+
+    if let Ok(id) = filters.user.parse::<u64>() {
+        entries = entries.filter(LogEntry::user_id.eq(id));
     }
 
     if !filters.search.is_empty() {

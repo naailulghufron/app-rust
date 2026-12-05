@@ -34,6 +34,7 @@ const sections = computed(() =>
                 items: [
                     { label: 'Users', href: '/users', icon: 'users', permission: 'users.view' },
                     { label: 'Roles', href: '/roles', icon: 'shield', permission: 'roles.view' },
+                    { label: 'Backups', href: '/backups', icon: 'archive', permission: 'backups.manage' },
                     { label: 'Settings', href: '/settings', icon: 'settings', permission: null },
                 ],
             },

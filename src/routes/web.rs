@@ -3,7 +3,8 @@ use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    analytics, dashboard, log_sources, logs, roles, session, settings, user_roles, users, welcome,
+    analytics, backup_restores, backup_schedules, backup_uploads, backups, dashboard, log_sources, logs, roles,
+    session, settings, user_options, users, welcome,
 };
 use crate::http::middleware::permission;
 
@@ -23,13 +24,25 @@ pub fn routes(route: &mut Router) {
             .get("/analytics", analytics::show)
             .middleware(permission("analytics.view"));
 
+        route
+            .get("/options/users", user_options::index)
+            .middleware(permission("users.view"));
         route.get("/users", users::index).middleware(permission("users.view"));
         route
-            .get("/users/{user}/roles", user_roles::edit)
+            .get("/users/create", users::create)
+            .middleware(permission("users.create"));
+        route
+            .post("/users", users::store)
+            .middleware(permission("users.create"));
+        route
+            .get("/users/{user}/edit", users::edit)
             .middleware(permission("users.edit"));
         route
-            .put("/users/{user}/roles", user_roles::update)
+            .put("/users/{user}", users::update)
             .middleware(permission("users.edit"));
+        route
+            .delete("/users/{user}", users::destroy)
+            .middleware(permission("users.delete"));
 
         route.get("/roles", roles::index).middleware(permission("roles.view"));
         route
@@ -58,6 +71,28 @@ pub fn routes(route: &mut Router) {
         route
             .delete("/logs/sources/{log_source}", log_sources::destroy)
             .middleware(permission("logs.manage"));
+
+        route
+            .get("/backups", backups::index)
+            .middleware(permission("backups.manage"));
+        route
+            .post("/backups", backups::store)
+            .middleware(permission("backups.manage"));
+        route
+            .put("/backups/schedule", backup_schedules::update)
+            .middleware(permission("backups.manage"));
+        route
+            .post("/backups/uploads", backup_uploads::store)
+            .middleware(permission("backups.manage"));
+        route
+            .get("/backups/{backup}", backups::show)
+            .middleware(permission("backups.manage"));
+        route
+            .delete("/backups/{backup}", backups::destroy)
+            .middleware(permission("backups.manage"));
+        route
+            .post("/backups/{backup}/restore", backup_restores::store)
+            .middleware(permission("backups.restore"));
 
         route.get("/settings", async || Redirect::to("/settings/profile"));
         route.get("/settings/profile", settings::profile::edit);

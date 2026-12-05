@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { onBeforeUnmount, reactive, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 
 import Icon from '../../components/Icon.vue';
 import Pagination from '../../components/Pagination.vue';
@@ -22,8 +22,9 @@ interface LogEntry {
 }
 
 interface Filters {
-    source: string;
-    level: string;
+    source: string | null;
+    level: string | null;
+    user: string | number | null;
     search: string;
     from: string;
     to: string;
@@ -84,7 +85,24 @@ const time = (at: string) =>
         hour12: false,
     });
 
-const reset = () => Object.assign(filters, { source: '', level: '', search: '', from: '', to: '' });
+const sourceOptions = computed(() => [
+    { value: 'activity', label: 'This app', hint: 'Activity log' },
+    ...props.sources.map((source) => ({ value: String(source.id), label: source.name })),
+]);
+
+const levelOptions = computed(() =>
+    props.levels.map((level) => ({ value: level, label: level.charAt(0).toUpperCase() + level.slice(1) })),
+);
+
+const range = computed({
+    get: () => (filters.from ? [filters.from, filters.to].filter(Boolean).join(' to ') : ''),
+    set: (value: string) => {
+        const [from = '', to = from] = value ? value.split(' to ') : [];
+        Object.assign(filters, { from, to });
+    },
+});
+
+const reset = () => Object.assign(filters, { source: null, level: null, user: null, search: '', from: '', to: '' });
 </script>
 
 <template>
@@ -111,22 +129,23 @@ const reset = () => Object.assign(filters, { source: '', level: '', search: '', 
                         class="input pl-7"
                     />
                 </div>
-                <select v-model="filters.source" class="input w-40">
-                    <option value="">All sources</option>
-                    <option value="activity">This app (activity)</option>
-                    <option v-for="source in sources" :key="source.id" :value="String(source.id)">
-                        {{ source.name }}
-                    </option>
-                </select>
-                <select v-model="filters.level" class="input w-32 capitalize">
-                    <option value="">All levels</option>
-                    <option v-for="level in levels" :key="level" :value="level">{{ level }}</option>
-                </select>
-                <input v-model="filters.from" type="date" class="input w-34" title="From" />
-                <span class="text-xs text-muted">–</span>
-                <input v-model="filters.to" type="date" class="input w-34" title="To" />
+                <span class="w-44">
+                    <SelectBox v-model="filters.source" :options="sourceOptions" placeholder="All sources" />
+                </span>
+                <span class="w-32">
+                    <SelectBox
+                        v-model="filters.level"
+                        :options="levelOptions"
+                        placeholder="All levels"
+                        :searchable="false"
+                    />
+                </span>
+                <span v-if="can('users.view')" class="w-48">
+                    <SelectBox v-model="filters.user" url="/options/users" placeholder="All users" />
+                </span>
+                <span class="w-56"><DatePicker v-model="range" mode="range" placeholder="Any date" /></span>
                 <button class="btn" @click="reset">Reset</button>
-                <span class="ml-auto text-xs text-muted tabular-nums">{{ entries.total }} entries</span>
+                <span class="ml-auto text-xs text-muted tabular-nums">{{ $number(entries.total) }} entries</span>
             </div>
 
             <div class="overflow-x-auto">
@@ -191,7 +210,7 @@ const reset = () => Object.assign(filters, { source: '', level: '', search: '', 
                 class="flex flex-wrap items-center justify-between gap-2 border-t border-line bg-subtle px-3 py-1.5"
             >
                 <span class="text-xs text-muted tabular-nums">
-                    {{ entries.from }}–{{ entries.to }} of {{ entries.total }}
+                    {{ $number(entries.from) }}–{{ $number(entries.to) }} of {{ $number(entries.total) }}
                 </span>
                 <Pagination v-if="entries.last_page > 1" :links="entries.links" />
             </div>

@@ -43,14 +43,14 @@ const pending = computed(() => props.totalUsers - props.verifiedUsers);
 
         <div class="flex flex-col gap-3">
             <div class="grid grid-cols-2 gap-3 xl:grid-cols-4">
-                <Kpi label="Total users" :value="totalUsers.toLocaleString()" hint="All registered accounts" />
+                <Kpi label="Total users" :value="totalUsers" hint="All registered accounts" />
                 <Kpi
                     label="New this week"
                     :value="newThisWeek"
                     :trend="weekTrend"
                     :hint="`${newLastWeek} previous week`"
                 />
-                <Kpi label="Verified" :value="verifiedUsers.toLocaleString()" :hint="`${pending} pending`" />
+                <Kpi label="Verified" :value="verifiedUsers" :hint="`${$number(pending)} pending`" />
                 <Kpi label="Verification rate" :value="`${verifiedRate}%`" hint="Of all accounts" />
             </div>
 
@@ -58,7 +58,7 @@ const pending = computed(() => props.totalUsers - props.verifiedUsers);
                 <section class="panel lg:col-span-2">
                     <div class="panel-head">
                         <span class="panel-title">Signups · last 14 days</span>
-                        <span class="text-xs text-muted tabular-nums">{{ signups.length }} total</span>
+                        <span class="text-xs text-muted tabular-nums">{{ $number(signups.length) }} total</span>
                     </div>
                     <div class="p-3">
                         <SignupChart :signups="signups" :days="14" />
@@ -73,7 +73,7 @@ const pending = computed(() => props.totalUsers - props.verifiedUsers);
                         <div>
                             <div class="mb-1 flex justify-between text-xs">
                                 <span>Verified</span>
-                                <span class="font-medium tabular-nums">{{ verifiedUsers }}</span>
+                                <span class="font-medium tabular-nums">{{ $number(verifiedUsers) }}</span>
                             </div>
                             <div class="h-1.5 overflow-hidden rounded-full bg-subtle">
                                 <div class="h-full bg-brand" :style="{ width: `${verifiedRate}%` }" />
@@ -82,7 +82,7 @@ const pending = computed(() => props.totalUsers - props.verifiedUsers);
                         <div>
                             <div class="mb-1 flex justify-between text-xs">
                                 <span>Pending verification</span>
-                                <span class="font-medium tabular-nums">{{ pending }}</span>
+                                <span class="font-medium tabular-nums">{{ $number(pending) }}</span>
                             </div>
                             <div class="h-1.5 overflow-hidden rounded-full bg-subtle">
                                 <div class="h-full bg-amber-500" :style="{ width: `${100 - verifiedRate}%` }" />
@@ -93,7 +93,7 @@ const pending = computed(() => props.totalUsers - props.verifiedUsers);
                             <dt class="text-muted">Verification rate</dt>
                             <dd class="text-right font-semibold tabular-nums">{{ verifiedRate }}%</dd>
                             <dt class="mt-1.5 text-muted">Joined this week</dt>
-                            <dd class="mt-1.5 text-right font-semibold tabular-nums">{{ newThisWeek }}</dd>
+                            <dd class="mt-1.5 text-right font-semibold tabular-nums">{{ $number(newThisWeek) }}</dd>
                         </dl>
                     </div>
                 </section>
