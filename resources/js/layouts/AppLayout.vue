@@ -131,14 +131,6 @@ const initials = (name: string) =>
                     <Icon name="search" class="size-4" />
                 </button>
                 <NotificationBell />
-                <Link
-                    v-if="can('settings.manage')"
-                    href="/system"
-                    title="System settings"
-                    class="rounded p-1.5 text-white/70 hover:bg-white/10 hover:text-white"
-                >
-                    <Icon name="settings" class="size-4" />
-                </Link>
             </div>
 
             <div v-if="user" class="relative">
