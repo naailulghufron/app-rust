@@ -7,6 +7,8 @@ import type { Instance } from 'flatpickr/dist/types/instance';
 import type { Options } from 'flatpickr/dist/types/options';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
+import { dateSettings } from '../lib/datetime';
+
 /**
  * Wraps flatpickr. The model is always a plain string so it posts as-is:
  * date `2026-12-06`, time `14:30`, datetime `2026-12-06 14:30`, range `2026-12-01 to 2026-12-06`.
@@ -28,23 +30,28 @@ const model = defineModel<string>({ default: '' });
 const input = ref<HTMLInputElement>();
 let picker: Instance | undefined;
 
-const formats = {
-    date: { dateFormat: 'Y-m-d', altFormat: 'd M Y' },
-    time: { dateFormat: 'H:i', altFormat: 'H:i' },
-    datetime: { dateFormat: 'Y-m-d H:i', altFormat: 'd M Y, H:i' },
-    range: { dateFormat: 'Y-m-d', altFormat: 'd M Y' },
-};
+function formats() {
+    const { dateFormat, time24h } = dateSettings();
+    const time = time24h ? 'H:i' : 'h:i K';
+
+    return {
+        date: { dateFormat: 'Y-m-d', altFormat: dateFormat },
+        time: { dateFormat: 'H:i', altFormat: time },
+        datetime: { dateFormat: 'Y-m-d H:i', altFormat: `${dateFormat} ${time}` },
+        range: { dateFormat: 'Y-m-d', altFormat: dateFormat },
+    };
+}
 
 onMounted(() => {
     if (!input.value) return;
 
     const options: Partial<Options> = {
-        ...formats[props.mode],
+        ...formats()[props.mode],
         altInput: true,
         altInputClass: 'input flatpickr-alt',
         allowInput: false,
-        time_24hr: true,
-        locale: { firstDayOfWeek: 1, rangeSeparator: ' to ' },
+        time_24hr: dateSettings().time24h,
+        locale: { firstDayOfWeek: dateSettings().weekStart, rangeSeparator: ' to ' },
         mode: props.mode === 'range' ? 'range' : 'single',
         enableTime: props.mode === 'time' || props.mode === 'datetime',
         noCalendar: props.mode === 'time',

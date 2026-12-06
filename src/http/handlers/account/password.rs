@@ -15,11 +15,25 @@ pub struct UpdatePassword {
     password: Password,
 }
 
-pub async fn edit(_: Authenticated<User>) -> Page {
-    inertia::render("Settings/Password", props! {})
+/// Security & sign-in, like Microsoft's "Security info" page: password, sign-in method and recent activity.
+pub async fn edit(Authenticated(user): Authenticated<User>) -> laravel::Result<Page> {
+    let activity = LogEntry::query()
+        .filter(
+            LogEntry::user_id.eq(user.id) & (LogEntry::event.like("auth.%") | LogEntry::event.eq("password.updated")),
+        )
+        .order_by(LogEntry::id.desc())
+        .limit(10)
+        .get()
+        .await?;
+
+    Ok(inertia::render("Account/Password", props! { activity }))
 }
 
 pub async fn update(auth: Auth<User>, Valid(form): Valid<UpdatePassword>) -> laravel::Result<Redirect> {
+    // Directory and Microsoft accounts change their password with their organization, not here.
+    let local = auth.user().await?.is_some_and(|user| user.auth_source == "local");
+    laravel::abort_unless(local, 403)?;
+
     auth.update_password(&form.password).await?;
 
     if let Some(mut user) = auth.user().await? {

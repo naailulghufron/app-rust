@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { Link, usePage } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
+import CommandPalette from '../components/CommandPalette.vue';
 import Icon from '../components/Icon.vue';
 import Toast from '../components/Toast.vue';
 import { usePermissions } from '../composables/usePermissions';
+import { navigation } from '../navigation';
 import type { SharedProps } from '../types';
 
 defineProps<{ title: string; breadcrumbs?: string[] }>();
@@ -12,34 +14,39 @@ defineProps<{ title: string; breadcrumbs?: string[] }>();
 const page = usePage<SharedProps>();
 const user = computed(() => page.props.auth.user);
 const sidebarOpen = ref(false);
+const menuOpen = ref(false);
+const paletteOpen = ref(false);
 
 const { can } = usePermissions();
 
+/** Per-viewer layout preferences; storage may be unavailable, so the layout works without it. */
+function remembered<T>(key: string, fallback: T) {
+    const state = ref<T>(fallback);
+    try {
+        const saved = localStorage.getItem(key);
+        if (saved !== null) state.value = JSON.parse(saved) as T;
+    } catch {
+        // Private mode or blocked storage: keep the default.
+    }
+    watch(
+        state,
+        (value) => {
+            try {
+                localStorage.setItem(key, JSON.stringify(value));
+            } catch {
+                // Ignore: the preference just won't persist.
+            }
+        },
+        { deep: true },
+    );
+    return state;
+}
+
+const collapsed = remembered('nav.collapsed', false);
+const closedGroups = remembered<string[]>('nav.closed', []);
+
 const sections = computed(() =>
-    (
-        [
-            {
-                label: 'Overview',
-                items: [
-                    { label: 'Dashboard', href: '/dashboard', icon: 'home', permission: 'dashboard.view' },
-                    { label: 'Analytics', href: '/analytics', icon: 'chart', permission: 'analytics.view' },
-                ],
-            },
-            {
-                label: 'Monitoring',
-                items: [{ label: 'Logs', href: '/logs', icon: 'list', permission: 'logs.view' }],
-            },
-            {
-                label: 'Administration',
-                items: [
-                    { label: 'Users', href: '/users', icon: 'users', permission: 'users.view' },
-                    { label: 'Roles', href: '/roles', icon: 'shield', permission: 'roles.view' },
-                    { label: 'Backups', href: '/backups', icon: 'archive', permission: 'backups.manage' },
-                    { label: 'Settings', href: '/settings', icon: 'settings', permission: null },
-                ],
-            },
-        ] as const
-    )
+    navigation
         .map((section) => ({
             ...section,
             items: section.items.filter((item) => !item.permission || can(item.permission)),
@@ -47,7 +54,13 @@ const sections = computed(() =>
         .filter((section) => section.items.length),
 );
 
-const isActive = (href: string) => page.url.startsWith(href);
+const isActive = (href: string) =>
+    page.url === href || page.url.startsWith(`${href}/`) || page.url.startsWith(`${href}?`);
+const isOpen = (id: string) => !closedGroups.value.includes(id);
+const toggleGroup = (id: string) => {
+    closedGroups.value = isOpen(id) ? [...closedGroups.value, id] : closedGroups.value.filter((group) => group !== id);
+};
+
 const initials = (name: string) =>
     name
         .split(' ')
@@ -70,30 +83,72 @@ const initials = (name: string) =>
                 <span class="text-[13px] font-semibold tracking-tight">{{ page.props.name }}</span>
             </Link>
 
-            <div class="relative hidden max-w-sm flex-1 md:block">
-                <Icon name="search" class="absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-white/40" />
-                <input
-                    type="search"
-                    placeholder="Search…"
-                    class="h-7 w-full rounded border border-white/10 bg-white/5 pr-2 pl-8 text-xs text-white outline-none placeholder:text-white/40 focus:border-white/30 focus:bg-white/10"
-                />
+            <button
+                class="hidden h-7 max-w-sm flex-1 items-center gap-2 rounded border border-white/10 bg-white/5 px-2.5 text-xs text-white/50 hover:bg-white/10 md:flex"
+                @click="paletteOpen = true"
+            >
+                <Icon name="search" class="size-3.5" />
+                <span class="flex-1 text-left">Search pages and actions…</span>
+                <kbd class="rounded border border-white/15 px-1 text-[10px]">Ctrl K</kbd>
+            </button>
+
+            <div class="ml-auto flex items-center gap-1">
+                <button
+                    class="rounded p-1.5 text-white/70 hover:bg-white/10 md:hidden"
+                    title="Search"
+                    @click="paletteOpen = true"
+                >
+                    <Icon name="search" class="size-4" />
+                </button>
+                <Link
+                    v-if="can('settings.manage')"
+                    href="/system"
+                    title="System settings"
+                    class="rounded p-1.5 text-white/70 hover:bg-white/10 hover:text-white"
+                >
+                    <Icon name="settings" class="size-4" />
+                </Link>
             </div>
 
-            <div v-if="user" class="ml-auto flex items-center gap-2">
-                <div class="hidden text-right leading-tight sm:block">
-                    <div class="text-xs font-medium">{{ user.name }}</div>
-                    <div class="text-[11px] text-white/50">{{ user.email }}</div>
-                </div>
-                <span class="avatar size-7 text-[11px]">{{ initials(user.name) }}</span>
-                <Link
-                    href="/logout"
-                    method="post"
-                    as="button"
-                    title="Log out"
-                    class="rounded p-1.5 text-white/60 hover:bg-white/10 hover:text-white"
+            <div v-if="user" class="relative">
+                <button
+                    class="flex items-center gap-2 rounded px-1.5 py-1 hover:bg-white/10"
+                    :aria-expanded="menuOpen"
+                    @click="menuOpen = !menuOpen"
                 >
-                    <Icon name="logout" class="size-4" />
-                </Link>
+                    <div class="hidden text-right leading-tight sm:block">
+                        <div class="text-xs font-medium">{{ user.name }}</div>
+                        <div class="text-[11px] text-white/50">{{ user.email }}</div>
+                    </div>
+                    <span class="avatar size-7 text-[11px]">{{ initials(user.name) }}</span>
+                    <Icon name="down" class="size-3 text-white/50" />
+                </button>
+
+                <div v-if="menuOpen" class="fixed inset-0 z-40" @click="menuOpen = false" />
+                <div
+                    v-if="menuOpen"
+                    class="absolute right-0 z-50 mt-1 w-56 overflow-hidden rounded border border-line bg-surface py-1 text-[13px] text-fg shadow-lg"
+                    @click="menuOpen = false"
+                >
+                    <div class="border-b border-line px-3 py-2">
+                        <div class="truncate font-medium">{{ user.name }}</div>
+                        <div class="truncate text-[11px] text-muted">{{ user.email }}</div>
+                    </div>
+                    <Link href="/profile" class="flex items-center gap-2 px-3 py-1.5 hover:bg-subtle">
+                        <Icon name="users" class="size-4 text-muted" />My account
+                    </Link>
+                    <Link href="/profile/security" class="flex items-center gap-2 px-3 py-1.5 hover:bg-subtle">
+                        <Icon name="shield" class="size-4 text-muted" />Security &amp; sign-in
+                    </Link>
+                    <Link
+                        href="/logout"
+                        method="post"
+                        as="button"
+                        class="flex w-full items-center gap-2 border-t border-line px-3 py-1.5 text-left hover:bg-subtle"
+                    >
+                        <Icon name="logout" class="size-4 text-muted" />Log out
+                    </Link>
+                </div>
             </div>
         </header>
 
@@ -105,28 +160,52 @@ const initials = (name: string) =>
             />
 
             <aside
-                :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
-                class="fixed top-11 bottom-0 z-40 w-52 shrink-0 overflow-y-auto border-r border-line bg-surface py-2 transition-transform lg:static lg:translate-x-0"
+                :class="[sidebarOpen ? 'translate-x-0' : '-translate-x-full', collapsed ? 'lg:w-14' : 'lg:w-56']"
+                class="fixed top-11 bottom-0 z-40 flex w-56 shrink-0 flex-col border-r border-line bg-surface transition-[transform,width] lg:static lg:translate-x-0"
             >
-                <nav v-for="section in sections" :key="section.label" class="mb-2">
-                    <div class="px-4 pt-2 pb-1 text-[10.5px] font-semibold tracking-wider text-muted uppercase">
-                        {{ section.label }}
+                <nav class="flex-1 overflow-y-auto py-2">
+                    <div v-for="section in sections" :key="section.id" class="mb-1">
+                        <button
+                            v-if="!collapsed"
+                            class="flex w-full items-center justify-between px-4 pt-2 pb-1 text-[10.5px] font-semibold tracking-wider text-muted uppercase hover:text-fg"
+                            :aria-expanded="isOpen(section.id)"
+                            @click="toggleGroup(section.id)"
+                        >
+                            {{ section.label }}
+                            <Icon :name="isOpen(section.id) ? 'down' : 'up'" class="size-3" />
+                        </button>
+                        <div v-else class="mx-3 my-1.5 border-t border-line" />
+
+                        <template v-if="collapsed || isOpen(section.id)">
+                            <Link
+                                v-for="item in section.items"
+                                :key="item.href"
+                                :href="item.href"
+                                :title="collapsed ? item.label : undefined"
+                                :class="[
+                                    isActive(item.href)
+                                        ? 'border-brand bg-brand-soft font-medium text-brand'
+                                        : 'border-transparent text-fg/80 hover:bg-subtle hover:text-fg',
+                                    collapsed ? 'lg:justify-center lg:px-0' : '',
+                                ]"
+                                class="flex h-8 items-center gap-2.5 border-l-2 px-4 text-[13px] whitespace-nowrap transition-colors"
+                            >
+                                <Icon :name="item.icon" class="size-4 shrink-0 opacity-80" />
+                                <span :class="{ 'lg:hidden': collapsed }">{{ item.label }}</span>
+                            </Link>
+                        </template>
                     </div>
-                    <Link
-                        v-for="item in section.items"
-                        :key="item.href"
-                        :href="item.href"
-                        :class="
-                            isActive(item.href)
-                                ? 'border-brand bg-brand-soft font-medium text-brand'
-                                : 'border-transparent text-fg/80 hover:bg-subtle hover:text-fg'
-                        "
-                        class="flex h-8 items-center gap-2.5 border-l-2 px-4 text-[13px] whitespace-nowrap transition-colors"
-                    >
-                        <Icon :name="item.icon" class="size-4 opacity-80" />
-                        {{ item.label }}
-                    </Link>
                 </nav>
+
+                <button
+                    class="hidden h-9 items-center gap-2 border-t border-line px-4 text-xs text-muted hover:bg-subtle hover:text-fg lg:flex"
+                    :class="{ 'justify-center px-0': collapsed }"
+                    :title="collapsed ? 'Expand menu' : 'Collapse menu'"
+                    @click="collapsed = !collapsed"
+                >
+                    <Icon name="menu" class="size-4" />
+                    <span v-if="!collapsed">Collapse menu</span>
+                </button>
             </aside>
 
             <main class="min-w-0 flex-1 overflow-y-auto">
@@ -147,6 +226,7 @@ const initials = (name: string) =>
                     <slot />
                 </div>
                 <Toast />
+                <CommandPalette v-model:open="paletteOpen" />
             </main>
         </div>
     </div>

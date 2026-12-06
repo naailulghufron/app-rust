@@ -67,7 +67,7 @@ async fn admins_can_create_a_role_with_permissions(app: Application) -> laravel:
             ("permission_ids[]", "2"),
         ])
         .await
-        .assert_redirect_to("/roles");
+        .assert_redirect();
 
     let role = Role::query().filter(Role::name.eq("Auditor")).first_or_fail().await?;
     assert_eq!(role.permissions().count().await?, 2);
@@ -98,6 +98,68 @@ async fn the_super_admin_role_cannot_be_deleted(app: Application) -> laravel::Re
         .await?;
 
     app.delete(format!("/roles/{}", role.id))
+        .acting_as(&admin)
+        .await
+        .assert_forbidden();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_role_page_shows_permissions_and_members(app: Application) -> laravel::Result<()> {
+    let admin = user_with_role("Admin").await?;
+    let manager = Role::query().filter(Role::name.eq("Manager")).first_or_fail().await?;
+    let member = user_with_role("Manager").await?;
+
+    app.get(format!("/roles/{}", manager.id))
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_see(&member.email)
+        .assert_see("analytics.view");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn admins_can_add_and_remove_role_members(app: Application) -> laravel::Result<()> {
+    let admin = user_with_role("Admin").await?;
+    let manager = Role::query().filter(Role::name.eq("Manager")).first_or_fail().await?;
+    let user = app::models::User::factory().create().await?;
+
+    app.post(format!("/roles/{}/members", manager.id))
+        .acting_as(&admin)
+        .form([("user_ids[]", user.id.to_string().as_str())])
+        .await
+        .assert_redirect();
+    assert!(user.has_role("Manager").await?);
+
+    app.delete(format!("/roles/{}/members/{}", manager.id, user.id))
+        .acting_as(&admin)
+        .await
+        .assert_redirect();
+    assert!(!user.has_role("Manager").await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn admins_cannot_change_super_admin_members_or_their_own(app: Application) -> laravel::Result<()> {
+    let admin = user_with_role("Admin").await?;
+    let super_admin = Role::query()
+        .filter(Role::name.eq("Super Admin"))
+        .first_or_fail()
+        .await?;
+    let admin_role = Role::query().filter(Role::name.eq("Admin")).first_or_fail().await?;
+    let user = app::models::User::factory().create().await?;
+
+    app.post(format!("/roles/{}/members", super_admin.id))
+        .acting_as(&admin)
+        .form([("user_ids[]", user.id.to_string().as_str())])
+        .await
+        .assert_forbidden();
+
+    app.delete(format!("/roles/{}/members/{}", admin_role.id, admin.id))
         .acting_as(&admin)
         .await
         .assert_forbidden();

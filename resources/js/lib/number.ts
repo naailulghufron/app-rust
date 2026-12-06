@@ -1,16 +1,16 @@
-/** One place to change how every number in the app looks. `id-ID` writes 1.234.567,89. */
-export const NUMBER_LOCALE = 'id-ID';
-export const CURRENCY = 'IDR';
+/** Set from System Settings → General when the app starts. `id-ID` writes 1.234.567,89. */
+let NUMBER_LOCALE = 'id-ID';
+let CURRENCY = 'IDR';
+export let GROUP_SEPARATOR = '.';
+export let DECIMAL_SEPARATOR = ',';
 
-const separators = (() => {
-    const parts = new Intl.NumberFormat(NUMBER_LOCALE).formatToParts(12345.6);
-    return {
-        group: parts.find((part) => part.type === 'group')?.value ?? ',',
-        decimal: parts.find((part) => part.type === 'decimal')?.value ?? '.',
-    };
-})();
-
-export const { group: GROUP_SEPARATOR, decimal: DECIMAL_SEPARATOR } = separators;
+export function configureNumbers(locale: string, currency: string) {
+    NUMBER_LOCALE = locale;
+    CURRENCY = currency;
+    const parts = new Intl.NumberFormat(locale).formatToParts(12345.6);
+    GROUP_SEPARATOR = parts.find((part) => part.type === 'group')?.value ?? ',';
+    DECIMAL_SEPARATOR = parts.find((part) => part.type === 'decimal')?.value ?? '.';
+}
 
 type Numeric = number | string | null | undefined;
 
@@ -28,7 +28,8 @@ export function formatNumber(value: Numeric, decimals = 0): string {
 }
 
 /** `formatCurrency(150000)` → `Rp 150.000`. */
-export function formatCurrency(value: Numeric, currency = CURRENCY, decimals = 0): string {
+export function formatCurrency(value: Numeric, currency?: string, decimals = 0): string {
+    currency ??= CURRENCY;
     const number = toNumber(value);
     if (number === null || Number.isNaN(number)) return '—';
 

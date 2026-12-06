@@ -44,7 +44,7 @@ async fn users_can_view_analytics(app: Application) -> laravel::Result<()> {
 
 #[laravel::test]
 async fn guests_cannot_view_app_pages(app: Application) {
-    for path in ["/users", "/analytics", "/settings/profile", "/settings/password"] {
+    for path in ["/users", "/analytics", "/profile", "/profile/security"] {
         app.get(path).await.assert_redirect_to("/login");
     }
 }
@@ -53,7 +53,7 @@ async fn guests_cannot_view_app_pages(app: Application) {
 async fn users_can_update_their_profile(app: Application) -> laravel::Result<()> {
     let user = user_with_role("Admin").await?;
 
-    app.put("/settings/profile")
+    app.put("/profile")
         .acting_as(&user)
         .form([("name", "New Name"), ("email", "NEW@example.com")])
         .await
@@ -70,8 +70,8 @@ async fn users_can_update_their_profile(app: Application) -> laravel::Result<()>
 async fn users_can_update_their_password(app: Application) -> laravel::Result<()> {
     let user = create!(User::factory() { password: "password" }).await?;
 
-    app.put("/settings/password")
-        .from("/settings/password")
+    app.put("/profile/security")
+        .from("/profile/security")
         .acting_as(&user)
         .form([
             ("current_password", "password"),
@@ -88,8 +88,8 @@ async fn users_can_update_their_password(app: Application) -> laravel::Result<()
 async fn the_current_password_must_be_correct(app: Application) -> laravel::Result<()> {
     let user = create!(User::factory() { password: "password" }).await?;
 
-    app.put("/settings/password")
-        .from("/settings/password")
+    app.put("/profile/security")
+        .from("/profile/security")
         .acting_as(&user)
         .form([
             ("current_password", "wrong"),

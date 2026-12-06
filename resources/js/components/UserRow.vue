@@ -1,12 +1,12 @@
 <script setup lang="ts">
+import { formatDate, formatDateTime } from '../lib/datetime';
 import type { User } from '../types';
 
 defineProps<{ user: User; showLogin?: boolean }>();
 
 const locked = (user: User) => user.locked_until !== null && new Date(user.locked_until) > new Date();
 
-const date = (at: string) =>
-    new Date(at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: '2-digit' });
+const date = (at: string) => formatDate(at);
 </script>
 
 <template>
@@ -40,7 +40,7 @@ const date = (at: string) =>
             </span>
         </td>
         <td v-if="showLogin" class="text-muted tabular-nums" :title="user.last_login_ip ?? ''">
-            {{ user.last_login_at ? date(user.last_login_at) : 'Never' }}
+            {{ user.last_login_at ? formatDateTime(user.last_login_at) : 'Never' }}
         </td>
         <td class="text-right text-muted tabular-nums">{{ date(user.created_at) }}</td>
         <slot />

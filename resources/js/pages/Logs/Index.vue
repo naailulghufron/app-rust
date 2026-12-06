@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
 
 import Icon from '../../components/Icon.vue';
 import Pagination from '../../components/Pagination.vue';
+import { formatDateTime } from '../../lib/datetime';
 import { usePermissions } from '../../composables/usePermissions';
 import AppLayout from '../../layouts/AppLayout.vue';
 import type { Paginator } from '../../types';
@@ -75,15 +76,7 @@ const levelClass: Record<string, string> = {
     emergency: 'bg-rose-700 text-white',
 };
 
-const time = (at: string) =>
-    new Date(at).toLocaleString(undefined, {
-        month: 'short',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hour12: false,
-    });
+const time = (at: string) => formatDateTime(at);
 
 const sourceOptions = computed(() => [
     { value: 'activity', label: 'This app', hint: 'Activity log' },

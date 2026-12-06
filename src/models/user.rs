@@ -30,16 +30,17 @@ pub struct User {
     pub last_login_at: Option<Timestamp>,
     pub last_login_ip: Option<String>,
     pub password_changed_at: Option<Timestamp>,
+    /// `local`, `ldap` or `microsoft`: where the user's password is checked.
+    #[default]
+    pub auth_source: String,
+    #[serde(skip)]
+    pub external_id: Option<String>,
 
     #[belongs_to_many]
     pub roles: BelongsToMany<Role>,
     #[belongs_to_many]
     pub permissions: BelongsToMany<Permission>,
 }
-
-/// Failed logins in a row that lock an account, and for how long.
-pub const MAX_FAILED_LOGINS: i32 = 5;
-pub const LOCKOUT_MINUTES: i64 = 15;
 
 impl User {
     pub fn is_locked(&self) -> bool {

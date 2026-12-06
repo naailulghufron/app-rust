@@ -1,4 +1,4 @@
-use app::models::{ChainStatus, LogEntry, MAX_FAILED_LOGINS, User};
+use app::models::{ChainStatus, LogEntry, SecuritySettings, User};
 use app::testing::user_with_role;
 use laravel::model::{create, update};
 use laravel::storage;
@@ -12,7 +12,7 @@ async fn fresh(user: &User) -> laravel::Result<User> {
 async fn repeated_failed_logins_lock_the_account(app: Application) -> laravel::Result<()> {
     let user = create!(User::factory() { password: "password" }).await?;
 
-    for _ in 0..MAX_FAILED_LOGINS {
+    for _ in 0..SecuritySettings::default().max_failed_logins {
         app.post("/login")
             .form([("email", user.email.as_str()), ("password", "wrong")])
             .await;
@@ -88,8 +88,8 @@ async fn users_must_change_a_password_set_by_an_admin(app: Application) -> larav
     app.get("/dashboard")
         .acting_as(&user)
         .await
-        .assert_redirect_to("/settings/password");
-    app.get("/settings/password").acting_as(&user).await.assert_ok();
+        .assert_redirect_to("/profile/security");
+    app.get("/profile/security").acting_as(&user).await.assert_ok();
 
     Ok(())
 }
@@ -98,7 +98,7 @@ async fn users_must_change_a_password_set_by_an_admin(app: Application) -> larav
 async fn changing_the_password_clears_the_requirement(app: Application) -> laravel::Result<()> {
     let user = create!(User::factory() { password: "password", must_change_password: true }).await?;
 
-    app.put("/settings/password")
+    app.put("/profile/security")
         .acting_as(&user)
         .form([
             ("current_password", "password"),
@@ -119,8 +119,8 @@ async fn changing_the_password_clears_the_requirement(app: Application) -> larav
 async fn weak_passwords_are_rejected(app: Application) -> laravel::Result<()> {
     let user = create!(User::factory() { password: "password" }).await?;
 
-    app.put("/settings/password")
-        .from("/settings/password")
+    app.put("/profile/security")
+        .from("/profile/security")
         .acting_as(&user)
         .form([
             ("current_password", "password"),

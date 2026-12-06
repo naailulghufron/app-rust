@@ -25,12 +25,23 @@ The verification commands are at the end of this document.
 | Password policy for every form that sets a password: at least 12 characters, with upper and lower case, a number and a symbol | `PasswordRule` in `src/app.rs` | 5.17, 8.5 | 2.1.1, 2.1.7 |
 | Passwords are hashed with bcrypt and rehashed automatically when the cost changes | framework | 8.5, 8.24 | 2.4.1 |
 | Passwords never appear in logs. The `Password` type redacts itself | framework | 8.11 | 7.1.1 |
-| Lockout: 5 wrong passwords lock the account for 15 minutes. An administrator can unlock it | `session.rs`, `MAX_FAILED_LOGINS` | 8.5 | 2.2.1 |
+| Lockout: by default 5 wrong passwords lock the account for 15 minutes (configurable). An administrator can unlock it | `session.rs`, `SecuritySettings` | 8.5 | 2.2.1 |
 | Rate limit of 5 attempts per minute for each email and IP pair | `session.rs` | 8.5 | 2.2.1 |
 | A password set by an administrator must be changed at next login | `account_guard`, `must_change_password` | 5.17 | 2.1.6 |
 | The current password is required to change your password or to restore a backup | `settings/password.rs`, `backup_restores.rs` | 5.17, 8.5 | 2.1.6, 4.3.3 |
 | Changing a password signs out every other session | framework `update_password` | 8.5 | 3.3.3 |
 | Error messages don't reveal whether an email address exists | `session.rs` | 8.5 | 2.2.1 |
+
+## Central identity (System Settings)
+
+| Feature | Where | ISO 27001 | ASVS |
+|---|---|---|---|
+| Microsoft 365 / Entra ID single sign-on, with the tenant set in `.env`, an allowed-domain list, and optional automatic accounts with a default role | `microsoft_login.rs`, System Settings → Microsoft 365 | 5.16, 8.5 | 2.10, 3.5 |
+| Active Directory / LDAP sign-in. The user is found with a read-only service account, then the app binds as that user. Login names are escaped (no LDAP injection), empty passwords are refused (no anonymous bind), and StartTLS or LDAPS is supported | `src/directory.rs` | 5.16, 8.5, 8.24 | 2.10, 5.3.7, 9.2 |
+| The directory service account's password is encrypted with `APP_KEY` and never sent to the browser. Microsoft client secrets stay in `.env` | `LdapSettings`, `config/services.rs` | 5.17, 8.24 | 2.10.4, 6.4 |
+| Accounts from SSO or the directory can't sign in with a local password. Disable, lock and roles still apply to them | `session.rs` | 5.18 | 2.10 |
+| A directory outage shows "unreachable" and is logged. It never counts as a failed password | `session.rs` | 8.16 | 7.2 |
+| Lockout limits and log retention are configurable on System Settings → Security. Every settings change is logged | `SecuritySettings` | 8.5, 8.15 | 2.2, 7.1 |
 
 ## Session management
 
@@ -51,7 +62,7 @@ The verification commands are at the end of this document.
 | Tamper evidence: every entry stores a SHA-256 hash of the previous entry. Changing or deleting an entry breaks the chain | `LogEntry::append`, `verify_chain` | 8.15 | 7.3.3 |
 | Integrity is checked daily at 02:00, with the `laravel logs:verify` command, or with the "Verify integrity" button on Logs | `src/console` | 8.15, 8.16 | 7.3.3 |
 | Central collector for other applications, with one hashed API key per source | `/api/logs`, `log_sources` | 8.15 | 7.1.4 |
-| Retention: logs older than `LOG_RETENTION_DAYS` (default 30) are deleted daily. Set this to match your retention policy | `prune_logs` | 8.10, 8.15 | 7.1 |
+| Retention: logs older than the retention set on System Settings → Security (default 90 days) are deleted daily | `prune_logs` | 8.10, 8.15 | 7.1 |
 
 ## Data protection and resilience
 

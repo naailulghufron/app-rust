@@ -3,6 +3,7 @@ import { Head, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
 import Icon from '../../components/Icon.vue';
+import { formatDateTime } from '../../lib/datetime';
 import { formatNumber } from '../../lib/number';
 import { usePermissions } from '../../composables/usePermissions';
 import AppLayout from '../../layouts/AppLayout.vue';
@@ -99,7 +100,7 @@ const size = (bytes: number) =>
           ? `${formatNumber(bytes / 1024, 1)} KB`
           : `${formatNumber(bytes / 1048576, 1)} MB`;
 
-const date = (at: string | null) => (at ? new Date(at).toLocaleString() : '—');
+const date = (at: string | null) => formatDateTime(at);
 const kind = (name: string) => (name.startsWith('uploaded-') ? 'Uploaded' : 'Created');
 </script>
 

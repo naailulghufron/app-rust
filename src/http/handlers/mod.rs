@@ -1,3 +1,4 @@
+pub mod account;
 pub mod analytics;
 pub mod api;
 pub mod backup_restores;
@@ -8,8 +9,10 @@ pub mod dashboard;
 pub mod log_sources;
 pub mod log_verifications;
 pub mod logs;
+pub mod microsoft_login;
+pub mod role_members;
 pub mod roles;
 pub mod session;
-pub mod settings;
+pub mod system;
 pub mod user_options;
 pub mod users;

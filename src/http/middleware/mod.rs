@@ -64,9 +64,9 @@ pub async fn account_guard(auth: Auth<User>, request: Request, next: Next) -> la
         return Ok(Redirect::to("/login").into_response());
     }
 
-    let allowed = ["/settings/password", "/logout"];
+    let allowed = ["/profile/security", "/logout"];
     if user.must_change_password && !allowed.contains(&request.path()) {
-        return Ok(Redirect::to("/settings/password").into_response());
+        return Ok(Redirect::to("/profile/security").into_response());
     }
 
     Ok(next.run(request).await)

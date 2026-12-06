@@ -2,7 +2,7 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::models::User;
+use crate::models::{GeneralSettings, SettingsGroup, User};
 
 pub struct HandleInertiaRequests;
 
@@ -15,8 +15,11 @@ impl inertia::Middleware for HandleInertiaRequests {
             None => (Vec::new(), Vec::new()),
         };
 
+        let settings = GeneralSettings::load().await?;
+
         Ok(props! {
-            name => laravel::config().app.name.clone(),
+            name => settings.app_name.clone(),
+            settings => settings,
             auth => json!({ "user": user, "roles": roles, "permissions": permissions }),
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
         })

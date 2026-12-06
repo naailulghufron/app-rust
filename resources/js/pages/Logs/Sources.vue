@@ -3,6 +3,7 @@ import { Head, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
 
 import Icon from '../../components/Icon.vue';
+import { formatDateTime } from '../../lib/datetime';
 import AppLayout from '../../layouts/AppLayout.vue';
 
 interface LogSource {
@@ -45,7 +46,7 @@ const curl = (key: string) => `curl -X POST ${endpoint} \\
   -H "Accept: application/json" \\
   -d '{"logs":[{"level":"error","message":"Payment failed","channel":"billing","context":{"order_id":42}}]}'`;
 
-const lastSeen = (at: string | null) => (at ? new Date(at).toLocaleString() : 'Never');
+const lastSeen = (at: string | null) => (at ? formatDateTime(at) : 'Never');
 </script>
 
 <template>

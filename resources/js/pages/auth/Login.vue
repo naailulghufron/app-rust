@@ -3,7 +3,10 @@ import { Form, Head, usePage } from '@inertiajs/vue3';
 
 import type { SharedProps } from '../../types';
 
-const name = usePage<SharedProps>().props.name;
+defineProps<{ microsoft: boolean; directory: boolean }>();
+
+const page = usePage<SharedProps>();
+const name = page.props.name;
 </script>
 
 <template>
@@ -24,6 +27,26 @@ const name = usePage<SharedProps>().props.name;
                     <p class="text-xs text-muted">Enter your credentials to continue</p>
                 </div>
 
+                <div
+                    v-if="page.props.status"
+                    class="border-b border-amber-500/30 bg-amber-500/10 px-5 py-2 text-xs text-amber-800 dark:text-amber-300"
+                >
+                    {{ page.props.status }}
+                </div>
+
+                <div v-if="microsoft" class="border-b border-line px-5 py-4">
+                    <a href="/auth/microsoft/redirect" class="btn h-8 w-full text-[13px]">
+                        <svg viewBox="0 0 21 21" class="size-4" aria-hidden="true">
+                            <path fill="#f25022" d="M1 1h9v9H1z" />
+                            <path fill="#7fba00" d="M11 1h9v9h-9z" />
+                            <path fill="#00a4ef" d="M1 11h9v9H1z" />
+                            <path fill="#ffb900" d="M11 11h9v9h-9z" />
+                        </svg>
+                        Sign in with Microsoft
+                    </a>
+                    <p class="mt-3 text-center text-[11px] text-muted">or use your password</p>
+                </div>
+
                 <Form
                     v-slot="{ errors, processing }"
                     action="/login"
@@ -32,9 +55,9 @@ const name = usePage<SharedProps>().props.name;
                     class="flex flex-col gap-3 px-5 py-4"
                 >
                     <label class="flex flex-col gap-1">
-                        <span class="label">Email</span>
+                        <span class="label">{{ directory ? 'Email or username' : 'Email' }}</span>
                         <input
-                            type="email"
+                            :type="directory ? 'text' : 'email'"
                             name="email"
                             required
                             autofocus

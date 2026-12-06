@@ -3,8 +3,8 @@ use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    analytics, backup_restores, backup_schedules, backup_uploads, backups, dashboard, log_sources, log_verifications,
-    logs, roles, session, settings, user_options, users,
+    account, analytics, backup_restores, backup_schedules, backup_uploads, backups, dashboard, log_sources,
+    log_verifications, logs, microsoft_login, role_members, roles, session, system, user_options, users,
 };
 use crate::http::middleware::{account_guard, permission};
 
@@ -14,6 +14,8 @@ pub fn routes(route: &mut Router) {
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", session::create);
         route.post("/login", session::store);
+        route.get("/auth/microsoft/redirect", microsoft_login::redirect);
+        route.get("/auth/microsoft/callback", microsoft_login::callback);
     });
 
     route.middleware(Authenticate).middleware(account_guard).group(|route| {
@@ -51,6 +53,15 @@ pub fn routes(route: &mut Router) {
         route
             .post("/roles", roles::store)
             .middleware(permission("roles.create"));
+        route
+            .get("/roles/{role}", roles::show)
+            .middleware(permission("roles.view"));
+        route
+            .post("/roles/{role}/members", role_members::store)
+            .middleware(permission("roles.edit"));
+        route
+            .delete("/roles/{role}/members/{user}", role_members::destroy)
+            .middleware(permission("roles.edit"));
         route
             .get("/roles/{role}/edit", roles::edit)
             .middleware(permission("roles.edit"));
@@ -97,11 +108,39 @@ pub fn routes(route: &mut Router) {
             .post("/backups/{backup}/restore", backup_restores::store)
             .middleware(permission("backups.restore"));
 
-        route.get("/settings", async || Redirect::to("/settings/profile"));
-        route.get("/settings/profile", settings::profile::edit);
-        route.put("/settings/profile", settings::profile::update);
-        route.get("/settings/password", settings::password::edit);
-        route.put("/settings/password", settings::password::update);
+        route.get("/system", async || Redirect::to("/system/general"));
+        route
+            .get("/system/general", system::general::edit)
+            .middleware(permission("settings.manage"));
+        route
+            .put("/system/general", system::general::update)
+            .middleware(permission("settings.manage"));
+        route
+            .get("/system/security", system::security::edit)
+            .middleware(permission("settings.manage"));
+        route
+            .put("/system/security", system::security::update)
+            .middleware(permission("settings.manage"));
+        route
+            .get("/system/microsoft", system::microsoft::edit)
+            .middleware(permission("settings.manage"));
+        route
+            .put("/system/microsoft", system::microsoft::update)
+            .middleware(permission("settings.manage"));
+        route
+            .get("/system/ldap", system::ldap::edit)
+            .middleware(permission("settings.manage"));
+        route
+            .put("/system/ldap", system::ldap::update)
+            .middleware(permission("settings.manage"));
+        route
+            .post("/system/ldap/test", system::directory_tests::store)
+            .middleware(permission("settings.manage"));
+
+        route.get("/profile", account::profile::edit);
+        route.put("/profile", account::profile::update);
+        route.get("/profile/security", account::password::edit);
+        route.put("/profile/security", account::password::update);
         route.post("/logout", session::destroy);
     });
 

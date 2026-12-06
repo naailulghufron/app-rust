@@ -11,6 +11,7 @@ export interface User {
     last_login_at: string | null;
     last_login_ip: string | null;
     password_changed_at: string | null;
+    auth_source: string;
     roles?: Role[];
 }
 
@@ -28,8 +29,20 @@ export interface Role {
     users_count?: number;
 }
 
+export interface AppSettings {
+    appName: string;
+    companyName: string;
+    timezone: string;
+    dateFormat: string;
+    time24h: boolean;
+    weekStart: number;
+    numberLocale: string;
+    currency: string;
+}
+
 export interface SharedProps {
     name: string;
+    settings: AppSettings;
     auth: { user: User | null; roles: string[]; permissions: string[] };
     status: string | null;
     [key: string]: unknown;

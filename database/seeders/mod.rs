@@ -19,6 +19,7 @@ const PERMISSIONS: &[(&str, &str)] = &[
     ("logs.manage", "Manage log sources and API keys"),
     ("backups.manage", "Create, download, upload and delete backups"),
     ("backups.restore", "Restore a backup over all application data"),
+    ("settings.manage", "Change system settings and sign-in integrations"),
 ];
 
 const ROLES: &[(&str, &str, &[&str])] = &[

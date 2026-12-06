@@ -6,7 +6,7 @@ use laravel::prelude::*;
 use laravel::schedule::{self, Schedule};
 
 use crate::backups;
-use crate::models::{BackupSchedule, ChainStatus, LogEntry};
+use crate::models::{BackupSchedule, ChainStatus, LogEntry, SecuritySettings, SettingsGroup};
 use laravel::model::update;
 
 #[schedule::tasks]
@@ -76,12 +76,9 @@ async fn verify_logs() -> laravel::Result<()> {
     Ok(())
 }
 
-/// Keeps the log table bounded; `LOG_RETENTION_DAYS` overrides the 30-day default.
+/// Keeps the log table bounded, using the retention set on System Settings → Security.
 async fn prune_logs() -> laravel::Result<()> {
-    let days: i64 = std::env::var("LOG_RETENTION_DAYS")
-        .ok()
-        .and_then(|days| days.parse().ok())
-        .unwrap_or(30);
+    let days = SecuritySettings::load().await?.log_retention_days;
     let cutoff = laravel::now().minus(days.days()).timestamp();
 
     LogEntry::query()

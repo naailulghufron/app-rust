@@ -10,6 +10,9 @@ declare module 'vue' {
         $number: (typeof import('./lib/number'))['formatNumber'];
         $currency: (typeof import('./lib/number'))['formatCurrency'];
         $compact: (typeof import('./lib/number'))['formatCompact'];
+        $date: (typeof import('./lib/datetime'))['formatDate'];
+        $time: (typeof import('./lib/datetime'))['formatTime'];
+        $datetime: (typeof import('./lib/datetime'))['formatDateTime'];
     }
 }
 

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 
+import { dateSettings } from '../lib/datetime';
+
 const props = defineProps<{ signups: string[]; days: number }>();
 
 const width = 600;
@@ -47,7 +49,7 @@ const tickY = (value: number) => pad.top + innerHeight * (1 - value / max.value)
 const labelEvery = computed(() => Math.ceil(props.days / 7));
 
 const hovered = ref<number | null>(null);
-const label = (day: Date) => day.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+const label = (day: Date) => day.toLocaleDateString(dateSettings().locale, { month: 'short', day: 'numeric' });
 </script>
 
 <template>

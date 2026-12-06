@@ -27,7 +27,42 @@ pub async fn index() -> laravel::Result<Page> {
         .get()
         .await?;
 
-    Ok(inertia::render("Roles/Index", props! { roles }))
+    let mut rows = Vec::with_capacity(roles.len());
+    for role in &roles {
+        let members: Vec<String> = role
+            .users()
+            .query()
+            .order_by(User::name)
+            .limit(4)
+            .get()
+            .await?
+            .into_iter()
+            .map(|user| user.name)
+            .collect();
+        rows.push(json!({ "role": role, "members": members }));
+    }
+
+    Ok(inertia::render(
+        "Roles/Index",
+        props! { roles => rows, totalPermissions => Permission::query().count().await? },
+    ))
+}
+
+/// The role's summary, its permission matrix and its members.
+pub async fn show(role: Role) -> laravel::Result<Page> {
+    let granted: Vec<u64> = role
+        .permissions()
+        .get()
+        .await?
+        .iter()
+        .map(|permission| permission.id)
+        .collect();
+    let members = role.users().query().order_by(User::name).get().await?;
+
+    Ok(inertia::render(
+        "Roles/Show",
+        props! { role, permissions => all_permissions().await?, granted, members },
+    ))
 }
 
 pub async fn create() -> laravel::Result<Page> {
@@ -60,7 +95,7 @@ pub async fn store(
 
     inertia::flash("toast", "Role created.")?;
 
-    Ok(redirect!(roles::index))
+    Ok(Redirect::to(format!("/roles/{}", role.id)))
 }
 
 pub async fn edit(role: Role) -> laravel::Result<Page> {
@@ -103,7 +138,7 @@ pub async fn update(
 
     inertia::flash("toast", "Role updated.")?;
 
-    Ok(redirect!(roles::index))
+    Ok(Redirect::to(format!("/roles/{}", role.id)))
 }
 
 pub async fn destroy(Authenticated(user): Authenticated<User>, role: Role) -> laravel::Result<Redirect> {

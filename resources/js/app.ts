@@ -8,7 +8,15 @@ import { createInertiaApp, router } from '@inertiajs/vue3';
 import DatePicker from './components/DatePicker.vue';
 import NumberInput from './components/NumberInput.vue';
 import SelectBox from './components/SelectBox.vue';
-import { formatCompact, formatCurrency, formatNumber } from './lib/number';
+import { configureDates, formatDate, formatDateTime, formatTime } from './lib/datetime';
+import { configureNumbers, formatCompact, formatCurrency, formatNumber } from './lib/number';
+import type { AppSettings } from './types';
+
+function applySettings(settings: AppSettings | undefined) {
+    if (!settings) return;
+    configureNumbers(settings.numberLocale, settings.currency);
+    configureDates(settings);
+}
 
 void createInertiaApp({
     serverHead: true,
@@ -16,7 +24,9 @@ void createInertiaApp({
         color: '#F53003',
     },
     // Form controls available on every page without importing them.
-    withApp: (app) => {
+    withApp: (app, { page }) => {
+        applySettings(page.props.settings as AppSettings | undefined);
+
         app.component('DatePicker', DatePicker);
         app.component('SelectBox', SelectBox);
         app.component('NumberInput', NumberInput);
@@ -24,8 +34,14 @@ void createInertiaApp({
         app.config.globalProperties.$number = formatNumber;
         app.config.globalProperties.$currency = formatCurrency;
         app.config.globalProperties.$compact = formatCompact;
+        app.config.globalProperties.$date = formatDate;
+        app.config.globalProperties.$time = formatTime;
+        app.config.globalProperties.$datetime = formatDateTime;
     },
 });
+
+// Settings can change on the System Settings page, so re-read them on every visit.
+router.on('navigate', (event) => applySettings(event.detail.page.props.settings as AppSettings | undefined));
 
 if (import.meta.env.DEV && typeof document !== 'undefined') {
     document.addEventListener('laravel:restarted', (event) => {

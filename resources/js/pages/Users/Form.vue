@@ -86,8 +86,7 @@ const field = 'grid items-start gap-1 sm:grid-cols-[10rem_1fr] sm:gap-3';
                         <span class="flex h-7 items-center gap-2 text-[13px]">
                             <input v-model="form.unlock" type="checkbox" class="size-3.5 accent-brand" />
                             <span class="text-rose-600">
-                                Locked after failed logins until {{ new Date(user!.locked_until!).toLocaleString() }}.
-                                Tick to unlock.
+                                Locked after failed logins until {{ $datetime(user!.locked_until) }}. Tick to unlock.
                             </span>
                         </span>
                     </label>

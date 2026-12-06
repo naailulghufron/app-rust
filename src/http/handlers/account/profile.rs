@@ -16,13 +16,18 @@ pub struct UpdateProfile {
 }
 
 pub async fn edit(_: Authenticated<User>) -> Page {
-    inertia::render("Settings/Profile", props! {})
+    inertia::render("Account/Profile", props! {})
 }
 
 pub async fn update(
     Authenticated(mut user): Authenticated<User>,
     Valid(input): Valid<UpdateProfile>,
 ) -> laravel::Result<Redirect> {
+    // The organization's directory owns the email of SSO and directory accounts.
+    if user.auth_source != "local" && input.email != user.email {
+        laravel::validation::invalid!(email => "Your email is managed by your organization.");
+    }
+
     update!(user { ..input }).await?;
     LogEntry::activity(Some(&user), "profile.updated", "Updated profile").await?;
 
