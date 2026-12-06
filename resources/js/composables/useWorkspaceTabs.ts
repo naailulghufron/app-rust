@@ -1,7 +1,7 @@
 import { router } from '@inertiajs/vue3';
 import { reactive, watch } from 'vue';
 
-import { navigation } from '../navigation';
+import { actions, navigation } from '../navigation';
 
 /**
  * Two levels of tabs, like desktop ERPs: one tab per module (`/users`), and inside it one tab per
@@ -60,6 +60,9 @@ function moduleInfo(key: string, fallback: string) {
     return { label: fallback, icon: 'list' };
 }
 
+/** Pages reached from the menu are sections of their module, not opened records, so they get no sub-tab. */
+const menuPaths = new Set([...navigation.flatMap((section) => section.items), ...actions].map((item) => item.href));
+
 /** Records the page now on screen; called by the layout whenever the URL or title changes. */
 export function trackPage(url: string, title: string) {
     const path = pathOf(url);
@@ -77,7 +80,10 @@ export function trackPage(url: string, title: string) {
     module.icon ??= moduleInfo(key, title).icon;
     state.active = key;
 
-    if (path !== key) {
+    // Leftover sub-tabs from before menu pages were excluded.
+    module.pages = module.pages.filter((entry) => !menuPaths.has(entry.path));
+
+    if (path !== key && !menuPaths.has(path) && title !== module.label) {
         const page = module.pages.find((entry) => entry.path === path);
         if (page) {
             page.url = url;
