@@ -60,18 +60,11 @@ const actions = computed<DockAction[]>(() => [
     { key: 'back', label: 'Back to users', icon: 'back', group: 'nav', href: '/users' },
     ...(props.user
         ? ([
-              ...record.actions(),
-              {
-                  key: 'more',
-                  label: 'More',
-                  icon: 'more',
-                  group: 'record',
-                  menu: [
-                      { label: 'Copy email address', onClick: () => navigator.clipboard.writeText(props.user!.email) },
-                      { label: 'New user', href: '/users/create' },
-                      { label: 'Activity by this user', href: `/logs?user=${props.user.id}` },
-                  ],
-              },
+              ...record.actions([
+                  { label: 'Copy email address', onClick: () => navigator.clipboard.writeText(props.user!.email) },
+                  { label: 'Actions by this user', href: `/logs?user=${props.user.id}` },
+                  { label: 'New user', href: '/users/create' },
+              ]),
           ] satisfies DockAction[])
         : []),
     ...(props.user && can('users.delete') && !isSelf.value

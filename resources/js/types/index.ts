@@ -55,6 +55,7 @@ export interface SharedProps {
     name: string;
     settings: AppSettings;
     notifications: { unread: number; recent: AppNotification[] };
+    favorites: { id: number; url: string; title: string }[];
     auth: { user: User | null; roles: string[]; permissions: string[] };
     status: string | null;
     [key: string]: unknown;
@@ -101,7 +102,8 @@ export type IconName =
     | 'more'
     | 'close'
     | 'back'
-    | 'history';
+    | 'history'
+    | 'star';
 
 export type DrawerTab = 'files' | 'comments' | 'history';
 

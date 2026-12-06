@@ -2,7 +2,7 @@
 export interface NavItem {
     label: string;
     href: string;
-    icon: 'home' | 'chart' | 'users' | 'shield' | 'list' | 'archive' | 'settings';
+    icon: 'home' | 'chart' | 'users' | 'shield' | 'list' | 'archive' | 'settings' | 'star';
     permission: string | null;
     keywords?: string;
 }

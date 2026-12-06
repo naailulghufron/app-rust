@@ -2,7 +2,7 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::models::{GeneralSettings, Notification, SettingsGroup, User};
+use crate::models::{Favorite, GeneralSettings, Notification, SettingsGroup, User};
 
 pub struct HandleInertiaRequests;
 
@@ -35,6 +35,14 @@ impl inertia::Middleware for HandleInertiaRequests {
             settings => settings,
             auth => json!({ "user": user, "roles": roles, "permissions": permissions }),
             notifications => notifications,
+            favorites => match &user {
+                Some(user) => Favorite::query()
+                    .filter(Favorite::user_id.eq(user.id))
+                    .order_by(Favorite::title)
+                    .get()
+                    .await?,
+                None => Vec::new(),
+            },
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
         })
     }

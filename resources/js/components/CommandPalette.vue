@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { usePermissions } from '../composables/usePermissions';
 import { actions, navigation, type NavItem } from '../navigation';
+import type { SharedProps } from '../types';
 import Icon from './Icon.vue';
 
 /** Ctrl+K / ⌘K quick navigation, like the Azure portal and VS Code. */
 const open = defineModel<boolean>('open', { default: false });
 
 const { can } = usePermissions();
+const page = usePage<SharedProps>();
 const query = ref('');
 const highlighted = ref(0);
 const input = ref<HTMLInputElement>();
@@ -21,7 +23,16 @@ const entries = computed(() => {
     );
     const quick = actions.filter(allowed).map((item) => ({ ...item, group: 'Actions' }));
 
-    return [...pages, ...quick];
+    const favorites = (page.props.favorites ?? []).map((favorite) => ({
+        label: favorite.title,
+        href: favorite.url,
+        icon: 'star' as const,
+        permission: null,
+        keywords: 'favorite starred',
+        group: 'Favorites',
+    }));
+
+    return [...favorites, ...pages, ...quick];
 });
 
 const results = computed(() => {

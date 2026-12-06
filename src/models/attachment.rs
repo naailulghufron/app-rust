@@ -29,3 +29,14 @@ pub struct Comment {
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
+
+/// A page a user starred, shown in their sidebar and command palette.
+#[model]
+pub struct Favorite {
+    pub id: u64,
+    pub user_id: u64,
+    pub url: String,
+    pub title: String,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}

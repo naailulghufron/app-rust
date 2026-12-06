@@ -8,7 +8,7 @@ mod role;
 mod setting;
 mod user;
 
-pub use attachment::{Attachment, Comment};
+pub use attachment::{Attachment, Comment, Favorite};
 pub use backup_schedule::BackupSchedule;
 pub use log_entry::{ACTIVITY, ChainStatus, LEVELS, LogEntry, NewLogEntry};
 pub use log_source::LogSource;

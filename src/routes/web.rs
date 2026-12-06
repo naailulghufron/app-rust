@@ -4,8 +4,8 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     account, analytics, attachments, backup_restores, backup_schedules, backup_uploads, backups, comments, dashboard,
-    log_sources, log_verifications, logs, microsoft_login, notification_reads, notifications, record_history,
-    role_members, roles, session, system, user_options, users,
+    favorites, log_sources, log_verifications, logs, microsoft_login, notification_reads, notifications,
+    record_history, role_members, roles, session, system, user_options, users,
 };
 use crate::http::middleware::{account_guard, permission};
 
@@ -146,6 +146,8 @@ pub fn routes(route: &mut Router) {
         route.post("/records/{kind}/{id}/comments", comments::store);
         route.delete("/comments/{comment}", comments::destroy);
         route.get("/records/{kind}/{id}/history", record_history::index);
+        route.post("/favorites", favorites::store);
+        route.delete("/favorites/{favorite}", favorites::destroy);
         route.get("/notifications", notifications::index);
         route.post("/notifications/read", notification_reads::store);
         route.delete("/notifications/{notification}", notifications::destroy);

@@ -49,7 +49,27 @@ function remembered<T>(key: string, fallback: T) {
 const collapsed = remembered('nav.collapsed', false);
 const closedGroups = remembered<string[]>('nav.closed', []);
 
-const sections = computed(() =>
+const sections = computed(() => [...favoriteSection.value, ...allowedSections.value]);
+
+const favoriteSection = computed(() =>
+    page.props.favorites?.length
+        ? [
+              {
+                  id: 'favorites',
+                  label: 'Favorites',
+                  icon: 'star' as const,
+                  items: page.props.favorites.map((favorite) => ({
+                      label: favorite.title,
+                      href: favorite.url,
+                      icon: 'star' as const,
+                      permission: null,
+                  })),
+              },
+          ]
+        : [],
+);
+
+const allowedSections = computed(() =>
     navigation
         .map((section) => ({
             ...section,

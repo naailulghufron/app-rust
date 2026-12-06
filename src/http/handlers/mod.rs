@@ -8,6 +8,7 @@ pub mod backup_uploads;
 pub mod backups;
 pub mod comments;
 pub mod dashboard;
+pub mod favorites;
 pub mod log_sources;
 pub mod log_verifications;
 pub mod logs;
