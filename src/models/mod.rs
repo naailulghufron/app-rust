@@ -16,6 +16,7 @@ pub use notification::{KINDS, Kind, Notice, Notification, notify, users_with_per
 pub use permission::Permission;
 pub use role::{Role, SUPER_ADMIN};
 pub use setting::{
-    GeneralSettings, LdapSettings, MailSettings, MicrosoftSettings, SecuritySettings, Setting, SettingsGroup,
+    AccessSettings, FreezeWindow, GeneralSettings, LdapSettings, MailSettings, MicrosoftSettings, SecuritySettings,
+    Setting, SettingsGroup, parse_ip_range,
 };
 pub use user::{User, UserFactory};

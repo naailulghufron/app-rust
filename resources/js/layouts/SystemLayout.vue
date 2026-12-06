@@ -13,6 +13,8 @@ const tabs = [
     { label: 'Microsoft 365', href: '/system/microsoft', hint: 'Entra ID single sign-on' },
     { label: 'Active Directory', href: '/system/ldap', hint: 'LDAP sign-in' },
     { label: 'Email', href: '/system/mail', hint: 'SMTP for notifications' },
+    { label: 'Access', href: '/system/access', hint: 'IP rules, write freeze' },
+    { label: 'Status', href: '/system/status', hint: 'Capacity and health' },
 ];
 </script>
 

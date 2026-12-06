@@ -64,6 +64,13 @@ export const navigation: NavSection[] = [
         label: 'Monitoring',
         items: [
             { label: 'Logs', href: '/logs', icon: 'list', permission: 'logs.view', keywords: 'audit activity events' },
+            {
+                label: 'System status',
+                href: '/system/status',
+                icon: 'chart',
+                permission: 'settings.manage',
+                keywords: 'health capacity ram memory disk storage cpu',
+            },
         ],
     },
     {
@@ -127,6 +134,13 @@ export const actions: NavItem[] = [
         icon: 'settings',
         permission: 'settings.manage',
         keywords: 'ldap ad directory',
+    },
+    {
+        label: 'Access restrictions',
+        href: '/system/access',
+        icon: 'shield',
+        permission: 'settings.manage',
+        keywords: 'ip allow block whitelist blacklist freeze maintenance',
     },
     { label: 'Notifications', href: '/notifications', icon: 'list', permission: null, keywords: 'alerts bell inbox' },
     {

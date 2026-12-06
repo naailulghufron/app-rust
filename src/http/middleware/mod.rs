@@ -6,7 +6,7 @@ use laravel::prelude::*;
 
 pub use handle_inertia_requests::HandleInertiaRequests;
 
-use crate::models::{LogEntry, User};
+use crate::models::{AccessSettings, GeneralSettings, LogEntry, SettingsGroup, User};
 
 #[middleware]
 pub async fn example_middleware(request: Request, next: Next) -> Response {
@@ -107,4 +107,45 @@ pub async fn security_headers(request: Request, next: Next) -> Response {
     }
 
     response
+}
+
+/// Refuses clients outside the allowlist or on the blocklist (System Settings → Access).
+#[middleware]
+pub async fn ip_filter(request: Request, next: Next) -> laravel::Result<Response> {
+    let ip = request.ip();
+
+    if !AccessSettings::load().await?.allows_ip(ip) {
+        tracing::warn!(%ip, path = request.path(), "refused by IP access rules");
+        laravel::abort!(403, "Access from your network address is not allowed.");
+    }
+
+    Ok(next.run(request).await)
+}
+
+/// Refuses writes during a freeze window, except signing in and out and lifting the freeze itself.
+#[middleware]
+pub async fn write_freeze(request: Request, next: Next) -> laravel::Result<Response> {
+    let writes = matches!(request.method().as_str(), "POST" | "PUT" | "PATCH" | "DELETE");
+    let exempt = ["/login", "/logout"].contains(&request.path()) || request.path().starts_with("/system/access");
+    if !writes || exempt {
+        return Ok(next.run(request).await);
+    }
+
+    let timezone = GeneralSettings::load().await?.timezone;
+    let now = laravel::now()
+        .timestamp()
+        .in_tz(&timezone)
+        .unwrap_or_else(|_| laravel::now());
+    let access = AccessSettings::load().await?;
+    let Some(window) = access.active_freeze(&now) else {
+        return Ok(next.run(request).await);
+    };
+
+    let message = format!("Changes are paused until {} ({}).", window.to, window.label);
+    if request.header("X-Inertia").is_some() {
+        laravel::inertia::flash("toast", &message)?;
+        return Ok(Redirect::back().into_response());
+    }
+
+    Err(laravel::abort_with(423, message))
 }

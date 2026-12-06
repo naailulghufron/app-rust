@@ -137,6 +137,15 @@ pub fn routes(route: &mut Router) {
         route
             .post("/system/ldap/test", system::directory_tests::store)
             .middleware(permission("settings.manage"));
+        route
+            .get("/system/access", system::access::edit)
+            .middleware(permission("settings.manage"));
+        route
+            .put("/system/access", system::access::update)
+            .middleware(permission("settings.manage"));
+        route
+            .get("/system/status", system::status::show)
+            .middleware(permission("settings.manage"));
 
         route.get("/records/{kind}/{id}/attachments", attachments::index);
         route.post("/records/{kind}/{id}/attachments", attachments::store);

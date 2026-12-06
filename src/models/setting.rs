@@ -1,6 +1,8 @@
 use laravel::crypt;
 use laravel::model::{create, model, update};
-use laravel::time::Timestamp;
+use std::net::IpAddr;
+
+use laravel::time::{Timestamp, ZonedDateTime};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -278,5 +280,116 @@ impl LdapSettings {
     pub fn url(&self) -> String {
         let scheme = if self.encryption == "ldaps" { "ldaps" } else { "ldap" };
         format!("{scheme}://{}:{}", self.host, self.port)
+    }
+}
+
+/// Which addresses may reach the app, and when write requests are paused.
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct AccessSettings {
+    /// Addresses or CIDR ranges. When not empty, only these may connect.
+    pub ip_allowlist: Vec<String>,
+    /// Addresses or CIDR ranges that are always refused, even when allowlisted.
+    pub ip_blocklist: Vec<String>,
+    pub freeze_windows: Vec<FreezeWindow>,
+}
+
+/// A recurring period, in the app's time zone, when POST/PUT/PATCH/DELETE requests are refused.
+#[derive(Clone, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct FreezeWindow {
+    pub label: String,
+    /// 0 = Sunday … 6 = Saturday. Empty means every day.
+    pub days: Vec<i8>,
+    /// `HH:MM`. A window whose end is before its start runs past midnight.
+    pub from: String,
+    pub to: String,
+    /// `YYYY-MM-DD`, inclusive. Leave empty for no bound.
+    pub starts_on: Option<String>,
+    pub ends_on: Option<String>,
+}
+
+impl SettingsGroup for AccessSettings {
+    const GROUP: &'static str = "access";
+}
+
+impl AccessSettings {
+    pub fn allows_ip(&self, ip: IpAddr) -> bool {
+        let listed = |list: &[String]| list.iter().any(|range| ip_in_range(ip, range));
+
+        !listed(&self.ip_blocklist) && (self.ip_allowlist.is_empty() || listed(&self.ip_allowlist))
+    }
+
+    /// The freeze window covering `now` (already in the app's time zone), if any.
+    pub fn active_freeze(&self, now: &ZonedDateTime) -> Option<&FreezeWindow> {
+        let today = now.strftime("%Y-%m-%d").to_string();
+        let yesterday = now
+            .yesterday()
+            .map(|day| day.strftime("%Y-%m-%d").to_string())
+            .unwrap_or_default();
+        let weekday = now.weekday().to_sunday_zero_offset();
+        let time = now.strftime("%H:%M").to_string();
+
+        self.freeze_windows.iter().find(|window| {
+            let starts_today = window.runs_on(&today, weekday);
+            let started_yesterday = window.runs_on(&yesterday, (weekday + 6) % 7);
+
+            if window.from <= window.to {
+                starts_today && window.from <= time && time < window.to
+            } else {
+                (starts_today && time >= window.from) || (started_yesterday && time < window.to)
+            }
+        })
+    }
+}
+
+impl FreezeWindow {
+    fn runs_on(&self, date: &str, weekday: i8) -> bool {
+        (self.days.is_empty() || self.days.contains(&weekday))
+            && self.starts_on.as_deref().is_none_or(|start| start <= date)
+            && self.ends_on.as_deref().is_none_or(|end| date <= end)
+    }
+}
+
+/// Parses `203.0.113.5` or `10.0.0.0/8` style entries.
+pub fn parse_ip_range(range: &str) -> Option<(IpAddr, u8)> {
+    let (address, prefix) = match range.trim().split_once('/') {
+        Some((address, prefix)) => (address.parse::<IpAddr>().ok()?, Some(prefix.parse::<u8>().ok()?)),
+        None => (range.trim().parse::<IpAddr>().ok()?, None),
+    };
+    let width = if address.is_ipv4() { 32 } else { 128 };
+    let prefix = prefix.unwrap_or(width);
+
+    (prefix <= width).then_some((address, prefix))
+}
+
+fn ip_in_range(ip: IpAddr, range: &str) -> bool {
+    let Some((network, prefix)) = parse_ip_range(range) else {
+        return false;
+    };
+
+    match (canonical(ip), canonical(network)) {
+        (IpAddr::V4(ip), IpAddr::V4(network)) => {
+            masked(u32::from(ip).into(), prefix, 32) == masked(u32::from(network).into(), prefix, 32)
+        }
+        (IpAddr::V6(ip), IpAddr::V6(network)) => {
+            masked(u128::from(ip), prefix, 128) == masked(u128::from(network), prefix, 128)
+        }
+        _ => false,
+    }
+}
+
+/// IPv4 clients reaching a dual-stack socket show up as `::ffff:a.b.c.d`.
+fn canonical(ip: IpAddr) -> IpAddr {
+    match ip {
+        IpAddr::V6(v6) => v6.to_ipv4_mapped().map_or(ip, IpAddr::V4),
+        v4 => v4,
+    }
+}
+
+fn masked(bits: u128, prefix: u8, width: u8) -> u128 {
+    match prefix {
+        0 => 0,
+        _ => bits >> (width - prefix),
     }
 }
