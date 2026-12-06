@@ -8,7 +8,7 @@ use serde::Serialize;
 use serde_json::json;
 
 use crate::http::handlers::users as routes;
-use crate::models::{LogEntry, Role, SUPER_ADMIN, User};
+use crate::models::{LogEntry, Notice, Role, SUPER_ADMIN, User, notify};
 
 #[laravel::query]
 #[derive(Serialize)]
@@ -165,7 +165,26 @@ pub async fn update(
         None
     } else {
         guard_super_admin_roles(&current, &form.role_ids).await?;
-        Some(user.roles().sync(&form.role_ids).await?)
+        let changes = user.roles().sync(&form.role_ids).await?;
+        if !changes.attached.is_empty() || !changes.detached.is_empty() {
+            let roles = user.role_names().await?.join(", ");
+            let roles = if roles.is_empty() {
+                "no roles".to_string()
+            } else {
+                roles
+            };
+            notify(
+                std::slice::from_ref(&user),
+                Notice::new(
+                    "account.roles_changed",
+                    "info",
+                    "Your access changed",
+                    format!("{} changed your roles. You now have: {roles}.", current.name),
+                ),
+            )
+            .await?;
+        }
+        Some(changes)
     };
 
     LogEntry::activity_with(

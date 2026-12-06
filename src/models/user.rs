@@ -35,6 +35,9 @@ pub struct User {
     pub auth_source: String,
     #[serde(skip)]
     pub external_id: Option<String>,
+    /// Kinds of notification the user turned email off for, e.g. `{"backup.failed": false}`.
+    #[serde(skip)]
+    pub notification_preferences: Option<serde_json::Value>,
 
     #[belongs_to_many]
     pub roles: BelongsToMany<Role>,
@@ -43,6 +46,19 @@ pub struct User {
 }
 
 impl User {
+    pub fn wants_email(&self, kind: &str) -> bool {
+        let default = crate::models::KINDS
+            .iter()
+            .find(|known| known.key == kind)
+            .is_some_and(|known| known.email);
+
+        self.notification_preferences
+            .as_ref()
+            .and_then(|preferences| preferences.get(kind))
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(default)
+    }
+
     pub fn is_locked(&self) -> bool {
         self.locked_until
             .is_some_and(|until| until > laravel::now().timestamp())

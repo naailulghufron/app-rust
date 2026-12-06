@@ -122,6 +122,14 @@ export const actions: NavItem[] = [
         permission: 'settings.manage',
         keywords: 'ldap ad directory',
     },
+    { label: 'Notifications', href: '/notifications', icon: 'list', permission: null, keywords: 'alerts bell inbox' },
+    {
+        label: 'Email (SMTP) settings',
+        href: '/system/mail',
+        icon: 'settings',
+        permission: 'settings.manage',
+        keywords: 'smtp mail notifications',
+    },
     { label: 'My account', href: '/profile', icon: 'users', permission: null, keywords: 'profile name email' },
     {
         label: 'Change password',

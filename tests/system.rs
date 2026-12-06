@@ -2,16 +2,51 @@ use app::models::{
     GeneralSettings, LdapSettings, LogEntry, MicrosoftSettings, Role, SecuritySettings, SettingsGroup, User,
 };
 use app::testing::user_with_role;
-use laravel::auth::social::{self, Provider};
+use laravel::http::client;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
-fn app_with_microsoft() -> Application {
-    app::testing::configure()
-        .with_env("MICROSOFT_CLIENT_ID", "client")
-        .with_env("MICROSOFT_CLIENT_SECRET", "secret")
-        .with_env("MICROSOFT_TENANT", "00000000-0000-0000-0000-000000000001")
-        .create()
+async fn configure_microsoft(auto_create: bool, default_role_id: Option<u64>) -> laravel::Result<()> {
+    let mut settings = MicrosoftSettings {
+        enabled: true,
+        tenant_id: "cabin.co.id".into(),
+        client_id: "client-123".into(),
+        allowed_domains: vec!["cabin.co.id".into()],
+        auto_create,
+        default_role_id,
+        ..Default::default()
+    };
+    settings.set_client_secret("very-secret-value-4f2a")?;
+    settings.save().await
+}
+
+fn fake_microsoft(email: &str) -> client::HttpFake {
+    client::fake()
+        .with(
+            "login.microsoftonline.com/*/token",
+            json!({ "access_token": "token", "token_type": "Bearer" }),
+        )
+        .with(
+            "graph.microsoft.com/oidc/userinfo",
+            json!({ "sub": "entra-1", "name": "Siti Aminah", "email": email }),
+        )
+}
+
+/// Starts a sign-in and returns the `state` Microsoft would echo back, plus the redirect response for its cookies.
+async fn start_sign_in(app: &Application) -> (String, laravel::testing::TestResponse) {
+    let response = app.get("/auth/microsoft/redirect").await;
+    let location = response.header("location").expect("redirects to Microsoft").to_string();
+    assert!(location.starts_with("https://login.microsoftonline.com/cabin.co.id/oauth2/v2.0/authorize"));
+    assert!(location.contains("code_challenge_method=S256"));
+
+    let state = url::Url::parse(&location)
+        .unwrap()
+        .query_pairs()
+        .find(|(key, _)| key == "state")
+        .map(|(_, value)| value.into_owned())
+        .unwrap();
+
+    (state, response)
 }
 
 #[laravel::test]
@@ -194,27 +229,16 @@ async fn microsoft_sign_in_is_hidden_until_enabled(app: Application) {
     app.get("/auth/microsoft/redirect").await.assert_not_found();
 }
 
-#[laravel::test(app = app_with_microsoft)]
+#[laravel::test]
 async fn microsoft_users_can_sign_in_and_be_provisioned(app: Application) -> laravel::Result<()> {
     let viewer = Role::first_where(Role::name.eq("Viewer")).await?.unwrap();
-    MicrosoftSettings {
-        enabled: true,
-        allowed_domains: vec!["cabin.co.id".into()],
-        auto_create: true,
-        default_role_id: Some(viewer.id),
-    }
-    .save()
-    .await?;
+    configure_microsoft(true, Some(viewer.id)).await?;
+    let http = fake_microsoft("siti@cabin.co.id");
 
-    let _social = social::fake().with(
-        Provider::MICROSOFT,
-        social::User::fake("entra-1")
-            .name("Siti Aminah")
-            .verified_email("siti@cabin.co.id"),
-    );
+    let (state, started) = start_sign_in(&app).await;
 
-    app.get("/auth/microsoft/redirect").await.assert_redirect();
-    app.get("/auth/microsoft/callback")
+    app.get(format!("/auth/microsoft/callback?code=abc&state={state}"))
+        .with_cookies_from(&started)
         .await
         .assert_redirect_to("/dashboard")
         .assert_authenticated();
@@ -223,26 +247,40 @@ async fn microsoft_users_can_sign_in_and_be_provisioned(app: Application) -> lar
     assert_eq!(user.auth_source, "microsoft");
     assert!(user.has_role("Viewer").await?);
 
+    // The token request carried the PKCE verifier and the decrypted secret, and nothing went elsewhere.
+    http.assert_sent(|request| {
+        let body = String::from_utf8_lossy(request.body());
+        request.url().contains("/token") && body.contains("code_verifier=") && body.contains("very-secret-value-4f2a")
+    });
+
     Ok(())
 }
 
-#[laravel::test(app = app_with_microsoft)]
+#[laravel::test]
+async fn a_forged_state_is_refused(app: Application) -> laravel::Result<()> {
+    configure_microsoft(true, None).await?;
+    let _http = fake_microsoft("siti@cabin.co.id");
+
+    let (_, started) = start_sign_in(&app).await;
+
+    app.get("/auth/microsoft/callback?code=abc&state=attacker")
+        .with_cookies_from(&started)
+        .await
+        .assert_redirect_to("/login")
+        .assert_guest();
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn microsoft_sign_in_rejects_other_domains(app: Application) -> laravel::Result<()> {
-    MicrosoftSettings {
-        enabled: true,
-        allowed_domains: vec!["cabin.co.id".into()],
-        auto_create: true,
-        default_role_id: None,
-    }
-    .save()
-    .await?;
+    configure_microsoft(true, None).await?;
+    let _http = fake_microsoft("eve@evil.com");
 
-    let _social = social::fake().with(
-        Provider::MICROSOFT,
-        social::User::fake("x").verified_email("eve@evil.com"),
-    );
+    let (state, started) = start_sign_in(&app).await;
 
-    app.get("/auth/microsoft/callback")
+    app.get(format!("/auth/microsoft/callback?code=abc&state={state}"))
+        .with_cookies_from(&started)
         .await
         .assert_redirect_to("/login")
         .assert_guest();
@@ -251,7 +289,7 @@ async fn microsoft_sign_in_rejects_other_domains(app: Application) -> laravel::R
     Ok(())
 }
 
-#[laravel::test(app = app_with_microsoft)]
+#[laravel::test]
 async fn microsoft_accounts_cannot_use_a_local_password(app: Application) -> laravel::Result<()> {
     let user = create!(User::factory() { password: "password", auth_source: "microsoft" }).await?;
 
@@ -259,6 +297,80 @@ async fn microsoft_accounts_cannot_use_a_local_password(app: Application) -> lar
         .form([("email", user.email.as_str()), ("password", "password")])
         .await
         .assert_guest();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_client_secret_is_encrypted_and_never_shown(app: Application) -> laravel::Result<()> {
+    let admin = user_with_role("Super Admin").await?;
+
+    app.put("/system/microsoft")
+        .acting_as(&admin)
+        .form([
+            ("enabled", "1"),
+            ("tenant_id", "11111111-2222-3333-4444-555555555555"),
+            ("client_id", "client-123"),
+            ("client_secret", "Top~Secret.Value.9z8y"),
+        ])
+        .await
+        .assert_redirect();
+
+    let settings = MicrosoftSettings::load().await?;
+    assert!(settings.is_usable());
+    assert!(!settings.client_secret.as_deref().unwrap().contains("Top~Secret"));
+    assert_eq!(settings.client_secret()?.as_deref(), Some("Top~Secret.Value.9z8y"));
+
+    app.get("/system/microsoft")
+        .acting_as(&admin)
+        .await
+        .assert_ok()
+        .assert_dont_see("Top~Secret")
+        .assert_see("9z8y");
+
+    // A blank secret on the next save keeps the stored one.
+    app.put("/system/microsoft")
+        .acting_as(&admin)
+        .form([
+            ("enabled", "1"),
+            ("tenant_id", "11111111-2222-3333-4444-555555555555"),
+            ("client_id", "client-123"),
+            ("client_secret", ""),
+        ])
+        .await
+        .assert_redirect();
+    assert_eq!(
+        MicrosoftSettings::load().await?.client_secret()?.as_deref(),
+        Some("Top~Secret.Value.9z8y")
+    );
+
+    let logged = LogEntry::query()
+        .filter(LogEntry::event.eq("settings.updated"))
+        .get()
+        .await?;
+    assert!(
+        logged
+            .iter()
+            .all(|entry| !entry.context.as_ref().unwrap().to_string().contains("Top~Secret"))
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn multi_tenant_values_are_refused(app: Application) -> laravel::Result<()> {
+    let admin = user_with_role("Super Admin").await?;
+
+    app.put("/system/microsoft")
+        .from("/system/microsoft")
+        .acting_as(&admin)
+        .form([
+            ("tenant_id", "common"),
+            ("client_id", "client-123"),
+            ("client_secret", "x"),
+        ])
+        .await
+        .assert_redirect_back_with_errors(&["tenant_id"]);
 
     Ok(())
 }

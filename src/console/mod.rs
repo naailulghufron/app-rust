@@ -6,7 +6,10 @@ use laravel::prelude::*;
 use laravel::schedule::{self, Schedule};
 
 use crate::backups;
-use crate::models::{BackupSchedule, ChainStatus, LogEntry, SecuritySettings, SettingsGroup};
+use crate::models::{
+    BackupSchedule, ChainStatus, LogEntry, MicrosoftSettings, Notice, SecuritySettings, SettingsGroup, notify,
+    users_with_permission,
+};
 use laravel::model::update;
 
 #[schedule::tasks]
@@ -14,6 +17,7 @@ fn schedule(schedule: &mut Schedule) {
     schedule.command("inspire").hourly();
     schedule.call(prune_logs).daily();
     schedule.call(verify_logs).daily_at("02:00");
+    schedule.call(check_microsoft_secret).daily_at("08:00");
     schedule.call(scheduled_backup).every_minute();
 }
 
@@ -51,6 +55,17 @@ async fn scheduled_backup() -> laravel::Result<()> {
                 last_error: Some(error.to_string())
             })
             .await?;
+            notify(
+                &users_with_permission("backups.manage").await?,
+                Notice::new(
+                    "backup.failed",
+                    "danger",
+                    "Scheduled backup failed",
+                    format!("The scheduled backup failed: {error}"),
+                )
+                .url("/backups"),
+            )
+            .await?;
             LogEntry::activity_warning(
                 None,
                 "backup.scheduled_failed",
@@ -69,6 +84,46 @@ async fn verify_logs() -> laravel::Result<()> {
             None,
             "logs.tampered",
             format!("Audit log hash chain broken at entry #{entry_id}"),
+        )
+        .await?;
+        notify(
+            &users_with_permission("settings.manage").await?,
+            Notice::new(
+                "logs.tampered",
+                "danger",
+                "Audit log integrity check failed",
+                format!("Entry #{entry_id} of the audit log was changed or removed outside the application. Investigate now."),
+            )
+            .url("/logs"),
+        )
+        .await?;
+    }
+
+    Ok(())
+}
+
+/// Warns administrators two weeks before the Microsoft 365 client secret stops working.
+async fn check_microsoft_secret() -> laravel::Result<()> {
+    let settings = MicrosoftSettings::load().await?;
+    let Some(expires) = settings
+        .secret_expires_on
+        .as_deref()
+        .and_then(|date| date.parse::<laravel::time::civil::Date>().ok())
+    else {
+        return Ok(());
+    };
+
+    let days = (expires - laravel::time::today()).get_days();
+    if settings.enabled && [14, 7, 3, 1, 0].contains(&days) {
+        notify(
+            &users_with_permission("settings.manage").await?,
+            Notice::new(
+                "sso.secret_expiring",
+                "warning",
+                "Microsoft 365 client secret expires soon",
+                format!("The client secret expires on {expires} ({days} day(s)). Create a new one in Entra ID and save it here, or Microsoft sign-in will stop working."),
+            )
+            .url("/system/microsoft"),
         )
         .await?;
     }

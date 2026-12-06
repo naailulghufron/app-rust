@@ -36,12 +36,21 @@ The verification commands are at the end of this document.
 
 | Feature | Where | ISO 27001 | ASVS |
 |---|---|---|---|
-| Microsoft 365 / Entra ID single sign-on, with the tenant set in `.env`, an allowed-domain list, and optional automatic accounts with a default role | `microsoft_login.rs`, System Settings → Microsoft 365 | 5.16, 8.5 | 2.10, 3.5 |
+| Microsoft 365 / Entra ID single sign-on, configured in the UI: OAuth 2.0 authorization code with PKCE (S256), a one-time `state` compared in constant time, single tenant only (`common` is refused), an allowed-domain list, and optional automatic accounts with a default role | `src/sso.rs`, `microsoft_login.rs` | 5.16, 8.5 | 2.10, 3.5, 51.4 |
 | Active Directory / LDAP sign-in. The user is found with a read-only service account, then the app binds as that user. Login names are escaped (no LDAP injection), empty passwords are refused (no anonymous bind), and StartTLS or LDAPS is supported | `src/directory.rs` | 5.16, 8.5, 8.24 | 2.10, 5.3.7, 9.2 |
-| The directory service account's password is encrypted with `APP_KEY` and never sent to the browser. Microsoft client secrets stay in `.env` | `LdapSettings`, `config/services.rs` | 5.17, 8.24 | 2.10.4, 6.4 |
+| The directory service account's password, the Microsoft client secret and the SMTP password are encrypted with `APP_KEY` in the database. They're write-only in the UI (only the last 4 characters are shown) and kept out of the logs. The secret's expiry date is tracked and warned about | `LdapSettings`, `MicrosoftSettings` | 5.17, 8.24 | 2.10.4, 6.4 |
 | Accounts from SSO or the directory can't sign in with a local password. Disable, lock and roles still apply to them | `session.rs` | 5.18 | 2.10 |
 | A directory outage shows "unreachable" and is logged. It never counts as a failed password | `session.rs` | 8.16 | 7.2 |
 | Lockout limits and log retention are configurable on System Settings → Security. Every settings change is logged | `SecuritySettings` | 8.5, 8.15 | 2.2, 7.1 |
+
+## Notifications
+
+| Feature | Where | ISO 27001 | ASVS |
+|---|---|---|---|
+| Users are told about security events on their account (lockout, password change, role change), in the app and by email | `models/notification.rs` | 5.24, 6.8 | 2.2.3, 2.5.5 |
+| Administrators are told about failed backups, audit-log tampering and an expiring SSO secret | `src/console` | 8.13, 8.15, 8.16 | 7.2 |
+| Email goes over SMTP with STARTTLS or TLS (rustls). It's sent from the queue, and the content is HTML-escaped | `src/mailer.rs`, `jobs/send_email.rs` | 8.24 | 9.2.1, 5.3.1 |
+| Notifications are private: requests for another user's notification return 404 | `notifications.rs`, `notification_reads.rs` | 8.3 | 4.2.1 |
 
 ## Session management
 

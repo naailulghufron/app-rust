@@ -40,9 +40,21 @@ export interface AppSettings {
     currency: string;
 }
 
+export interface AppNotification {
+    id: number;
+    kind: string;
+    level: 'info' | 'success' | 'warning' | 'danger';
+    title: string;
+    body: string;
+    url: string | null;
+    read_at: string | null;
+    created_at: string;
+}
+
 export interface SharedProps {
     name: string;
     settings: AppSettings;
+    notifications: { unread: number; recent: AppNotification[] };
     auth: { user: User | null; roles: string[]; permissions: string[] };
     status: string | null;
     [key: string]: unknown;

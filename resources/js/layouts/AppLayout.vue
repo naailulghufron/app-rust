@@ -3,6 +3,7 @@ import { Link, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 
 import CommandPalette from '../components/CommandPalette.vue';
+import NotificationBell from '../components/NotificationBell.vue';
 import Icon from '../components/Icon.vue';
 import Toast from '../components/Toast.vue';
 import { usePermissions } from '../composables/usePermissions';
@@ -100,6 +101,7 @@ const initials = (name: string) =>
                 >
                     <Icon name="search" class="size-4" />
                 </button>
+                <NotificationBell />
                 <Link
                     v-if="can('settings.manage')"
                     href="/system"

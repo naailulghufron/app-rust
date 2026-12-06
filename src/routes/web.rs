@@ -4,7 +4,8 @@ use laravel::prelude::*;
 
 use crate::http::handlers::{
     account, analytics, backup_restores, backup_schedules, backup_uploads, backups, dashboard, log_sources,
-    log_verifications, logs, microsoft_login, role_members, roles, session, system, user_options, users,
+    log_verifications, logs, microsoft_login, notification_reads, notifications, role_members, roles, session, system,
+    user_options, users,
 };
 use crate::http::middleware::{account_guard, permission};
 
@@ -137,6 +138,20 @@ pub fn routes(route: &mut Router) {
             .post("/system/ldap/test", system::directory_tests::store)
             .middleware(permission("settings.manage"));
 
+        route.get("/notifications", notifications::index);
+        route.post("/notifications/read", notification_reads::store);
+        route.delete("/notifications/{notification}", notifications::destroy);
+        route.get("/profile/notifications", account::notifications::edit);
+        route.put("/profile/notifications", account::notifications::update);
+        route
+            .get("/system/mail", system::mail::edit)
+            .middleware(permission("settings.manage"));
+        route
+            .put("/system/mail", system::mail::update)
+            .middleware(permission("settings.manage"));
+        route
+            .post("/system/mail/test", system::mail_tests::store)
+            .middleware(permission("settings.manage"));
         route.get("/profile", account::profile::edit);
         route.put("/profile", account::profile::update);
         route.get("/profile/security", account::password::edit);

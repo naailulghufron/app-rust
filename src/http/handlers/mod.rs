@@ -10,6 +10,8 @@ pub mod log_sources;
 pub mod log_verifications;
 pub mod logs;
 pub mod microsoft_login;
+pub mod notification_reads;
+pub mod notifications;
 pub mod role_members;
 pub mod roles;
 pub mod session;

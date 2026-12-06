@@ -1,35 +1,68 @@
 use laravel::auth::Auth;
-use laravel::auth::social::{self, Provider};
 use laravel::model::create;
 use laravel::prelude::*;
 use serde_json::json;
 
 use crate::http::handlers::{dashboard, session};
 use crate::models::{LogEntry, MicrosoftSettings, Role, SettingsGroup, User};
-use crate::sso;
+use crate::sso::{self, Attempt};
 
-pub async fn redirect() -> laravel::Result<Redirect> {
-    ensure_enabled().await?;
+const STATE_KEY: &str = "sso.microsoft.state";
+const VERIFIER_KEY: &str = "sso.microsoft.verifier";
 
-    social::redirect(Provider::MICROSOFT)
+#[laravel::query]
+pub struct Callback {
+    code: Option<String>,
+    state: Option<String>,
+    error: Option<String>,
+    error_description: Option<String>,
 }
 
-pub async fn callback(auth: Auth<User>, request: Request) -> laravel::Result<Redirect> {
-    let settings = ensure_enabled().await?;
-    let profile = social::user(Provider::MICROSOFT).await?;
+pub async fn redirect(session: Session) -> laravel::Result<Redirect> {
+    let settings = usable_settings().await?;
+    let attempt = Attempt::generate();
 
-    // Trust the address when Microsoft verified it, or when only our own tenant can sign in.
-    let email = profile
-        .verified_email()
-        .or_else(|| {
-            sso::microsoft_single_tenant()
-                .then_some(profile.email.as_ref().map(|email| email.address.as_str()))
-                .flatten()
-        })
-        .map(str::to_lowercase);
+    session.put(STATE_KEY, &attempt.state);
+    session.put(VERIFIER_KEY, &attempt.verifier);
 
-    let Some(email) = email else {
-        return refuse(None, "Microsoft did not confirm your email address.").await;
+    Ok(Redirect::to(sso::authorize_url(&settings, &attempt)))
+}
+
+pub async fn callback(
+    Query(callback): Query<Callback>,
+    auth: Auth<User>,
+    request: Request,
+) -> laravel::Result<Redirect> {
+    let settings = usable_settings().await?;
+    let session = request.session()?;
+    let expected_state: Option<String> = session.pull(STATE_KEY);
+    let verifier: Option<String> = session.pull(VERIFIER_KEY);
+
+    if let Some(error) = callback.error {
+        let reason = callback.error_description.unwrap_or(error);
+        return refuse(None, reason.lines().next().unwrap_or("cancelled")).await;
+    }
+
+    // The state must match the one this browser was given, or the response belongs to someone else.
+    let state_matches = matches!((&callback.state, &expected_state), (Some(got), Some(want)) if sso::same(got, want));
+    let (Some(code), Some(verifier), true) = (callback.code, verifier, state_matches) else {
+        return refuse(
+            None,
+            "the sign-in request expired or didn't come from this browser. Try again.",
+        )
+        .await;
+    };
+
+    let profile = match sso::complete(&settings, &code, &verifier).await {
+        Ok(profile) => profile,
+        Err(error) => {
+            tracing::error!(%error, "microsoft sign-in failed");
+            return refuse(None, &error.to_string()).await;
+        }
+    };
+
+    let Some(email) = profile.email() else {
+        return refuse(None, "your Microsoft account has no email address.").await;
     };
 
     if !settings.allows(&email) {
@@ -38,16 +71,16 @@ pub async fn callback(auth: Auth<User>, request: Request) -> laravel::Result<Red
 
     let mut user = match User::first_where(User::email.eq(&email)).await? {
         Some(user) => user,
-        None if settings.auto_create => provision(&email, profile.name.as_deref(), &profile.id, &settings).await?,
+        None if settings.auto_create => provision(&email, profile.name.as_deref(), &profile.sub, &settings).await?,
         None => return refuse(None, &format!("{email} has no account in this application.")).await,
     };
 
     if !user.is_active {
-        return refuse(Some(&user), "This account is disabled.").await;
+        return refuse(Some(&user), "this account is disabled.").await;
     }
 
     if user.is_locked() {
-        return refuse(Some(&user), "This account is locked.").await;
+        return refuse(Some(&user), "this account is locked.").await;
     }
 
     auth.login(&user).await?;
@@ -56,9 +89,9 @@ pub async fn callback(auth: Auth<User>, request: Request) -> laravel::Result<Red
     Ok(Redirect::intended(dashboard::show, ()))
 }
 
-async fn ensure_enabled() -> laravel::Result<MicrosoftSettings> {
+async fn usable_settings() -> laravel::Result<MicrosoftSettings> {
     let settings = MicrosoftSettings::load().await?;
-    laravel::abort_unless(settings.enabled && sso::microsoft_configured(), 404)?;
+    laravel::abort_unless(settings.is_usable(), 404)?;
 
     Ok(settings)
 }
@@ -94,5 +127,5 @@ async fn provision(email: &str, name: Option<&str>, id: &str, settings: &Microso
 async fn refuse(user: Option<&User>, reason: &str) -> laravel::Result<Redirect> {
     LogEntry::activity_warning(user, "auth.sso_refused", format!("Microsoft sign-in refused: {reason}")).await?;
 
-    Ok(Redirect::to("/login").with("status", format!("Microsoft sign-in refused: {reason}")))
+    Ok(Redirect::to("/login").with("status", format!("Microsoft sign-in failed: {reason}")))
 }

@@ -4,7 +4,7 @@ use laravel::inertia::{self, Page, props};
 use laravel::model::update;
 use laravel::prelude::*;
 
-use crate::models::{LogEntry, User};
+use crate::models::{LogEntry, Notice, User, notify};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -43,6 +43,17 @@ pub async fn update(auth: Auth<User>, Valid(form): Valid<UpdatePassword>) -> lar
         })
         .await?;
         LogEntry::activity(Some(&user), "password.updated", "Changed password").await?;
+        notify(
+            std::slice::from_ref(&user),
+            Notice::new(
+                "account.password_changed",
+                "info",
+                "Your password was changed",
+                "Your password was just changed and your other sessions were signed out. If this wasn't you, contact IT now.",
+            )
+            .url("/profile/security"),
+        )
+        .await?;
     }
 
     inertia::flash("toast", "Password updated.")?;

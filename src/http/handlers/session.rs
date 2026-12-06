@@ -10,7 +10,9 @@ use serde_json::json;
 
 use crate::directory::{self, DirectoryUser};
 use crate::http::handlers::dashboard;
-use crate::models::{LdapSettings, LogEntry, MicrosoftSettings, Role, SecuritySettings, SettingsGroup, User};
+use crate::models::{
+    LdapSettings, LogEntry, MicrosoftSettings, Notice, Role, SecuritySettings, SettingsGroup, User, notify,
+};
 
 #[laravel::input]
 #[validate(anyone)]
@@ -27,7 +29,7 @@ pub struct Login {
 
 #[laravel::auth::page(login)]
 pub async fn create() -> laravel::Result<Page> {
-    let microsoft = MicrosoftSettings::load().await?.enabled && crate::sso::microsoft_configured();
+    let microsoft = MicrosoftSettings::load().await?.is_usable();
     let directory = LdapSettings::load().await?.enabled;
 
     Ok(inertia::render("auth/Login", props! { microsoft, directory }))
@@ -199,6 +201,21 @@ async fn record_failure(mut account: User, security: &SecuritySettings) -> larav
             failed_login_attempts: 0,
             locked_until: Some(until)
         })
+        .await?;
+        notify(
+            std::slice::from_ref(&account),
+            Notice::new(
+                "account.locked",
+                "danger",
+                "Your account was locked",
+                format!(
+                    "{attempts} wrong passwords were entered for your account, so it is locked for {} minutes. \
+                     If this wasn't you, change your password and tell IT.",
+                    security.lockout_minutes
+                ),
+            )
+            .url("/profile/security"),
+        )
         .await?;
         LogEntry::activity_warning(
             Some(&account),

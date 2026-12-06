@@ -102,12 +102,21 @@ impl SettingsGroup for SecuritySettings {
     const GROUP: &'static str = "security";
 }
 
-/// Single sign-on with Microsoft Entra ID (Microsoft 365). Client credentials stay in `.env`.
+/// Single sign-on with Microsoft Entra ID (Microsoft 365), configured entirely in the UI.
 #[derive(Clone, Default, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct MicrosoftSettings {
     pub enabled: bool,
-    /// Email domains allowed to sign in, e.g. `cabinindo.co.id`. Empty allows any domain the tenant permits.
+    /// Directory (tenant) ID or verified domain. Multi-tenant values like `common` are refused.
+    pub tenant_id: String,
+    pub client_id: String,
+    /// Encrypted with `APP_KEY`; never sent to the browser.
+    pub client_secret: Option<String>,
+    /// The last characters of the secret, so admins can tell which one is saved.
+    pub client_secret_hint: Option<String>,
+    /// When the secret expires in Entra (`YYYY-MM-DD`), to warn before sign-in breaks.
+    pub secret_expires_on: Option<String>,
+    /// Email domains allowed to sign in, e.g. `cabinindo.co.id`. Empty allows the whole tenant.
     pub allowed_domains: Vec<String>,
     pub auto_create: bool,
     pub default_role_id: Option<u64>,
@@ -129,6 +138,82 @@ impl MicrosoftSettings {
                 .allowed_domains
                 .iter()
                 .any(|allowed| allowed.eq_ignore_ascii_case(&domain))
+    }
+
+    pub fn set_client_secret(&mut self, plain: &str) -> laravel::Result<()> {
+        self.client_secret = Some(crypt::encrypt_string(plain)?);
+        self.client_secret_hint = Some(
+            plain
+                .chars()
+                .rev()
+                .take(4)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect(),
+        );
+        Ok(())
+    }
+
+    pub fn client_secret(&self) -> laravel::Result<Option<String>> {
+        self.client_secret.as_deref().map(crypt::decrypt_string).transpose()
+    }
+
+    /// Everything needed to send users to Microsoft.
+    pub fn is_configured(&self) -> bool {
+        !self.tenant_id.trim().is_empty() && !self.client_id.trim().is_empty() && self.client_secret.is_some()
+    }
+
+    pub fn is_usable(&self) -> bool {
+        self.enabled && self.is_configured()
+    }
+}
+
+/// Outgoing email over SMTP, configured in the UI.
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct MailSettings {
+    pub enabled: bool,
+    pub host: String,
+    pub port: u16,
+    /// `starttls`, `tls` (implicit, usually port 465) or `none`.
+    pub encryption: String,
+    pub username: String,
+    /// Encrypted with `APP_KEY`; never sent to the browser.
+    pub password: Option<String>,
+    pub from_address: String,
+    pub from_name: String,
+    pub timeout_seconds: u64,
+}
+
+impl Default for MailSettings {
+    fn default() -> Self {
+        MailSettings {
+            enabled: false,
+            host: String::new(),
+            port: 587,
+            encryption: "starttls".into(),
+            username: String::new(),
+            password: None,
+            from_address: String::new(),
+            from_name: laravel::config().app.name.clone(),
+            timeout_seconds: 10,
+        }
+    }
+}
+
+impl SettingsGroup for MailSettings {
+    const GROUP: &'static str = "mail";
+}
+
+impl MailSettings {
+    pub fn set_password(&mut self, plain: &str) -> laravel::Result<()> {
+        self.password = Some(crypt::encrypt_string(plain)?);
+        Ok(())
+    }
+
+    pub fn password(&self) -> laravel::Result<Option<String>> {
+        self.password.as_deref().map(crypt::decrypt_string).transpose()
     }
 }
 

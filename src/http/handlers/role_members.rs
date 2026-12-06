@@ -3,7 +3,7 @@ use laravel::inertia;
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::models::{LogEntry, Role, User};
+use crate::models::{LogEntry, Notice, Role, User, notify};
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -28,6 +28,16 @@ pub async fn store(
         if !user.has_role(&role.name).await? {
             role.users().attach(&user).await?;
             added.push(user.id);
+            notify(
+                std::slice::from_ref(&user),
+                Notice::new(
+                    "account.roles_changed",
+                    "info",
+                    "Your access changed",
+                    format!("{} gave you the {} role.", current.name, role.name),
+                ),
+            )
+            .await?;
         }
     }
 
@@ -48,6 +58,16 @@ pub async fn destroy(Authenticated(current): Authenticated<User>, role: Role, us
     laravel::abort_if(current.id == user.id, 403)?;
 
     role.users().detach(&user).await?;
+    notify(
+        std::slice::from_ref(&user),
+        Notice::new(
+            "account.roles_changed",
+            "warning",
+            "Your access changed",
+            format!("{} removed your {} role.", current.name, role.name),
+        ),
+    )
+    .await?;
 
     LogEntry::activity_with(
         Some(&current),

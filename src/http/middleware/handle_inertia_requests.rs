@@ -2,7 +2,7 @@ use laravel::inertia::{self, Props, props};
 use laravel::prelude::*;
 use serde_json::json;
 
-use crate::models::{GeneralSettings, SettingsGroup, User};
+use crate::models::{GeneralSettings, Notification, SettingsGroup, User};
 
 pub struct HandleInertiaRequests;
 
@@ -15,12 +15,26 @@ impl inertia::Middleware for HandleInertiaRequests {
             None => (Vec::new(), Vec::new()),
         };
 
+        let notifications = match &user {
+            Some(user) => json!({
+                "unread": Notification::unread_count(user.id).await?,
+                "recent": Notification::query()
+                    .filter(Notification::user_id.eq(user.id))
+                    .order_by(Notification::id.desc())
+                    .limit(6)
+                    .get()
+                    .await?,
+            }),
+            None => json!({ "unread": 0, "recent": [] }),
+        };
+
         let settings = GeneralSettings::load().await?;
 
         Ok(props! {
             name => settings.app_name.clone(),
             settings => settings,
             auth => json!({ "user": user, "roles": roles, "permissions": permissions }),
+            notifications => notifications,
             status => request.session().ok().and_then(|session| session.get::<String>("status")),
         })
     }

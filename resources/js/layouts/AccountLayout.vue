@@ -14,6 +14,7 @@ const user = computed(() => page.props.auth.user);
 const tabs = [
     { label: 'Personal info', href: '/profile', hint: 'Name and email', icon: 'users' },
     { label: 'Security & sign-in', href: '/profile/security', hint: 'Password and recent activity', icon: 'shield' },
+    { label: 'Notifications', href: '/profile/notifications', hint: 'What you get by email', icon: 'list' },
 ] as const;
 
 const sources: Record<string, string> = {
