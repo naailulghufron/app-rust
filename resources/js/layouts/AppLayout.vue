@@ -289,8 +289,9 @@ const initials = (name: string) =>
                     </div>
                 </div>
 
-                <div class="p-5">
-                    <slot />
+                <div class="flex items-start gap-4 p-5 max-lg:pb-20">
+                    <div class="min-w-0 flex-1"><slot /></div>
+                    <slot name="dock" />
                 </div>
                 <Toast />
                 <CommandPalette v-model:open="paletteOpen" />

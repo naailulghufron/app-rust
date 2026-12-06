@@ -3,9 +3,9 @@ use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    account, analytics, backup_restores, backup_schedules, backup_uploads, backups, dashboard, log_sources,
-    log_verifications, logs, microsoft_login, notification_reads, notifications, role_members, roles, session, system,
-    user_options, users,
+    account, analytics, attachments, backup_restores, backup_schedules, backup_uploads, backups, comments, dashboard,
+    log_sources, log_verifications, logs, microsoft_login, notification_reads, notifications, record_history,
+    role_members, roles, session, system, user_options, users,
 };
 use crate::http::middleware::{account_guard, permission};
 
@@ -138,6 +138,14 @@ pub fn routes(route: &mut Router) {
             .post("/system/ldap/test", system::directory_tests::store)
             .middleware(permission("settings.manage"));
 
+        route.get("/records/{kind}/{id}/attachments", attachments::index);
+        route.post("/records/{kind}/{id}/attachments", attachments::store);
+        route.get("/attachments/{attachment}", attachments::show);
+        route.delete("/attachments/{attachment}", attachments::destroy);
+        route.get("/records/{kind}/{id}/comments", comments::index);
+        route.post("/records/{kind}/{id}/comments", comments::store);
+        route.delete("/comments/{comment}", comments::destroy);
+        route.get("/records/{kind}/{id}/history", record_history::index);
         route.get("/notifications", notifications::index);
         route.post("/notifications/read", notification_reads::store);
         route.delete("/notifications/{notification}", notifications::destroy);

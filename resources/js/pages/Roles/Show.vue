@@ -2,11 +2,14 @@
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
+import ActionDock from '../../components/ActionDock.vue';
+import RecordDrawer from '../../components/RecordDrawer.vue';
+import { useRecordActions } from '../../composables/useRecordActions';
 import Icon from '../../components/Icon.vue';
 import PermissionMatrix from '../../components/PermissionMatrix.vue';
 import { usePermissions } from '../../composables/usePermissions';
 import AppLayout from '../../layouts/AppLayout.vue';
-import type { Permission, Role, SharedProps, User } from '../../types';
+import type { DockAction, Permission, Role, SharedProps, User } from '../../types';
 
 const props = defineProps<{
     role: Role & { created_at: string; updated_at: string };
@@ -38,6 +41,44 @@ const remove = (user: User) => {
     }
 };
 
+const record = useRecordActions(() => props.role.name);
+
+const actions = computed<DockAction[]>(() => [
+    ...(can('roles.edit') && !isSuperAdmin.value
+        ? ([
+              { key: 'edit', label: 'Edit role', icon: 'edit', tone: 'primary', href: `/roles/${props.role.id}/edit` },
+          ] satisfies DockAction[])
+        : []),
+    { key: 'back', label: 'Back to roles', icon: 'back', group: 'nav', href: '/roles' },
+    ...record.actions(),
+    {
+        key: 'view',
+        label: 'Show',
+        icon: 'list',
+        group: 'view',
+        menu: [
+            { label: 'Permissions', onClick: () => (tab.value = 'permissions') },
+            { label: `Members (${props.members.length})`, onClick: () => (tab.value = 'members') },
+        ],
+    },
+    ...(canManageMembers.value
+        ? ([
+              {
+                  key: 'members',
+                  label: 'Add members',
+                  icon: 'users',
+                  group: 'view',
+                  onClick: () => (tab.value = 'members'),
+              },
+          ] satisfies DockAction[])
+        : []),
+    ...(can('roles.delete') && !isSuperAdmin.value
+        ? ([
+              { key: 'delete', label: 'Delete role', icon: 'trash', tone: 'danger', onClick: destroy },
+          ] satisfies DockAction[])
+        : []),
+]);
+
 const destroy = () => {
     if (confirm(`Delete role "${props.role.name}"? ${props.members.length} member(s) lose its permissions.`)) {
         router.delete(`/roles/${props.role.id}`);
@@ -48,16 +89,6 @@ const destroy = () => {
 <template>
     <AppLayout :title="role.name" :breadcrumbs="['Home', 'Users & access', 'Roles', role.name]">
         <Head :title="role.name" />
-
-        <template #actions>
-            <Link href="/roles" class="btn">Back</Link>
-            <button v-if="can('roles.delete') && !isSuperAdmin" class="btn text-rose-600" @click="destroy">
-                <Icon name="trash" class="size-3.5" />Delete
-            </button>
-            <Link v-if="can('roles.edit') && !isSuperAdmin" :href="`/roles/${role.id}/edit`" class="btn btn-primary">
-                <Icon name="edit" class="size-3.5" />Edit
-            </Link>
-        </template>
 
         <div class="flex max-w-6xl flex-col gap-3">
             <section class="panel grid gap-px overflow-hidden bg-line sm:grid-cols-4">
@@ -209,5 +240,16 @@ const destroy = () => {
                 Created {{ $datetime(role.created_at) }} · Modified {{ $datetime(role.updated_at) }}
             </p>
         </div>
+        <template #dock>
+            <ActionDock :actions="actions" />
+        </template>
+
+        <RecordDrawer
+            v-model:tab="record.drawer.value"
+            kind="roles"
+            :id="role.id"
+            :title="role.name"
+            :can-edit="can('roles.edit')"
+        />
     </AppLayout>
 </template>

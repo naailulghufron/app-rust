@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
+import ActionDock from '../../components/ActionDock.vue';
+import RecordDrawer from '../../components/RecordDrawer.vue';
+import { useRecordActions } from '../../composables/useRecordActions';
 import { usePermissions } from '../../composables/usePermissions';
 import AppLayout from '../../layouts/AppLayout.vue';
-import type { Role, SharedProps, User } from '../../types';
+import type { DockAction, Role, SharedProps, User } from '../../types';
 
 const props = defineProps<{ user: User | null; roles: Role[]; assigned: number[] }>();
 
-const { hasRole } = usePermissions();
+const { can, hasRole } = usePermissions();
 const currentUserId = usePage<SharedProps>().props.auth.user?.id;
 const isSelf = computed(() => props.user?.id === currentUserId);
 
@@ -34,6 +37,49 @@ const submit = () =>
     props.user
         ? form.put(`/users/${props.user.id}`, { onFinish: () => form.reset('password', 'password_confirmation') })
         : form.post('/users', { onFinish: () => form.reset('password', 'password_confirmation') });
+
+const record = useRecordActions(() => props.user?.name ?? 'User');
+
+const destroy = () => {
+    if (props.user && confirm(`Delete ${props.user.name} (${props.user.email})? This cannot be undone.`)) {
+        router.delete(`/users/${props.user.id}`);
+    }
+};
+
+const actions = computed<DockAction[]>(() => [
+    {
+        key: 'save',
+        label: props.user ? 'Save changes' : 'Create user',
+        icon: 'save',
+        tone: 'primary',
+        onClick: submit,
+        busy: form.processing,
+        badge: form.isDirty,
+        shortcut: 'mod+s',
+    },
+    { key: 'back', label: 'Back to users', icon: 'back', group: 'nav', href: '/users' },
+    ...(props.user
+        ? ([
+              ...record.actions(),
+              {
+                  key: 'more',
+                  label: 'More',
+                  icon: 'more',
+                  group: 'record',
+                  menu: [
+                      { label: 'Copy email address', onClick: () => navigator.clipboard.writeText(props.user!.email) },
+                      { label: 'New user', href: '/users/create' },
+                      { label: 'Activity by this user', href: `/logs?user=${props.user.id}` },
+                  ],
+              },
+          ] satisfies DockAction[])
+        : []),
+    ...(props.user && can('users.delete') && !isSelf.value
+        ? ([
+              { key: 'delete', label: 'Delete user', icon: 'trash', tone: 'danger', onClick: destroy },
+          ] satisfies DockAction[])
+        : []),
+]);
 
 const locked = computed(() => props.user?.locked_until && new Date(props.user.locked_until) > new Date());
 
@@ -162,13 +208,20 @@ const field = 'grid items-start gap-1 sm:grid-cols-[10rem_1fr] sm:gap-3';
                         </span>
                     </label>
                 </div>
-                <div class="flex items-center justify-end gap-2 border-t border-line bg-subtle px-4 py-2">
-                    <Link href="/users" class="btn">Cancel</Link>
-                    <button type="submit" :disabled="form.processing" class="btn btn-primary">
-                        {{ user ? 'Save changes' : 'Create user' }}
-                    </button>
-                </div>
             </section>
         </form>
+
+        <template #dock>
+            <ActionDock :actions="actions" />
+        </template>
+
+        <RecordDrawer
+            v-if="user"
+            v-model:tab="record.drawer.value"
+            kind="users"
+            :id="user.id"
+            :title="user.name"
+            :can-edit="can('users.edit')"
+        />
     </AppLayout>
 </template>

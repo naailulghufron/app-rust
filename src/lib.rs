@@ -11,6 +11,7 @@ pub mod jobs;
 pub mod listeners;
 pub mod mailer;
 pub mod models;
+pub mod records;
 pub mod routes;
 #[path = "../database/seeders/mod.rs"]
 pub mod seeders;

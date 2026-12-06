@@ -75,3 +75,58 @@ export interface Paginator<T> {
     to: number | null;
     total: number;
 }
+
+export type IconName =
+    | 'home'
+    | 'users'
+    | 'chart'
+    | 'settings'
+    | 'logout'
+    | 'menu'
+    | 'search'
+    | 'check'
+    | 'sparkle'
+    | 'up'
+    | 'shield'
+    | 'plus'
+    | 'trash'
+    | 'edit'
+    | 'down'
+    | 'list'
+    | 'archive'
+    | 'save'
+    | 'print'
+    | 'attach'
+    | 'approve'
+    | 'more'
+    | 'close'
+    | 'back'
+    | 'history';
+
+export type DrawerTab = 'files' | 'comments' | 'history';
+
+export interface DockMenuItem {
+    label: string;
+    href?: string;
+    onClick?: () => void;
+    danger?: boolean;
+}
+
+export interface DockAction {
+    key: string;
+    label: string;
+    icon: IconName;
+    /** `primary` sits on top, `danger` at the bottom, everything else in groups between. */
+    tone?: 'primary' | 'default' | 'danger';
+    /** Actions with the same group are drawn together; a divider separates groups. */
+    group?: string;
+    href?: string;
+    onClick?: () => void;
+    menu?: DockMenuItem[];
+    disabled?: boolean;
+    busy?: boolean;
+    /** Shows a dot, e.g. unsaved changes on Save. */
+    badge?: boolean;
+    /** `mod+s` runs the action on Ctrl+S / ⌘S. */
+    shortcut?: 'mod+s' | 'mod+p';
+}

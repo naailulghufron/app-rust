@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
+import { computed } from 'vue';
 
+import ActionDock from '../../components/ActionDock.vue';
 import FormRow from '../../components/FormRow.vue';
 import PermissionMatrix from '../../components/PermissionMatrix.vue';
 import AppLayout from '../../layouts/AppLayout.vue';
-import type { Permission, Role } from '../../types';
+import type { DockAction, Permission, Role } from '../../types';
 
 const props = defineProps<{ role: Role | null; permissions: Permission[]; granted: number[] }>();
 
@@ -15,6 +17,46 @@ const form = useForm({
 });
 
 const submit = () => (props.role ? form.put(`/roles/${props.role.id}`) : form.post('/roles'));
+
+const actions = computed<DockAction[]>(() => [
+    {
+        key: 'save',
+        label: props.role ? 'Save role' : 'Create role',
+        icon: 'save',
+        tone: 'primary',
+        onClick: submit,
+        busy: form.processing,
+        badge: form.isDirty,
+        shortcut: 'mod+s',
+    },
+    {
+        key: 'back',
+        label: props.role ? 'Back to role' : 'Back to roles',
+        icon: 'back',
+        group: 'nav',
+        href: props.role ? `/roles/${props.role.id}` : '/roles',
+    },
+    {
+        key: 'select',
+        label: 'Select permissions',
+        icon: 'approve',
+        group: 'edit',
+        menu: [
+            {
+                label: 'Grant everything',
+                onClick: () => (form.permission_ids = props.permissions.map((permission) => permission.id)),
+            },
+            {
+                label: 'View-only (all *.view)',
+                onClick: () =>
+                    (form.permission_ids = props.permissions
+                        .filter((permission) => permission.name.endsWith('.view'))
+                        .map((permission) => permission.id)),
+            },
+            { label: 'Clear all', onClick: () => (form.permission_ids = []), danger: true },
+        ],
+    },
+]);
 </script>
 
 <template>
@@ -23,13 +65,6 @@ const submit = () => (props.role ? form.put(`/roles/${props.role.id}`) : form.po
         :breadcrumbs="['Home', 'Users & access', 'Roles', role ? role.name : 'New']"
     >
         <Head :title="role ? 'Edit role' : 'New role'" />
-
-        <template #actions>
-            <Link :href="role ? `/roles/${role.id}` : '/roles'" class="btn">Cancel</Link>
-            <button type="submit" form="role-form" :disabled="form.processing" class="btn btn-primary">
-                {{ role ? 'Save' : 'Create role' }}
-            </button>
-        </template>
 
         <form id="role-form" class="flex max-w-5xl flex-col gap-3" @submit.prevent="submit">
             <section class="panel">
@@ -66,5 +101,9 @@ const submit = () => (props.role ? form.put(`/roles/${props.role.id}`) : form.po
                 Members are managed on the role's page after saving, or on each user's form.
             </p>
         </form>
+
+        <template #dock>
+            <ActionDock :actions="actions" />
+        </template>
     </AppLayout>
 </template>

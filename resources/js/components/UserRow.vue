@@ -1,8 +1,17 @@
 <script setup lang="ts">
 import { formatDate, formatDateTime } from '../lib/datetime';
+import { router } from '@inertiajs/vue3';
+
 import type { User } from '../types';
 
-defineProps<{ user: User; showLogin?: boolean }>();
+const props = defineProps<{ user: User; showLogin?: boolean; href?: string | null }>();
+
+/** Opens the record when the row is clicked, unless the click was on a link or button inside it. */
+function open(event: MouseEvent) {
+    if (!props.href || (event.target as HTMLElement).closest('a, button, input')) return;
+    if (event.ctrlKey || event.metaKey) window.open(props.href, '_blank');
+    else router.visit(props.href);
+}
 
 const locked = (user: User) => user.locked_until !== null && new Date(user.locked_until) > new Date();
 
@@ -10,7 +19,12 @@ const date = (at: string) => formatDate(at);
 </script>
 
 <template>
-    <tr>
+    <tr
+        :class="{ 'cursor-pointer': href }"
+        :tabindex="href ? 0 : undefined"
+        @click="open"
+        @keydown.enter="href && router.visit(href)"
+    >
         <td class="w-14 font-mono text-[11.5px] text-muted tabular-nums">{{ String(user.id).padStart(5, '0') }}</td>
         <td>
             <div class="flex items-center gap-2">

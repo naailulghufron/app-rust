@@ -16,7 +16,9 @@ export interface PageTab {
 export interface ModuleTab {
     key: string;
     label: string;
+    icon: string;
     url: string;
+    pinned?: boolean;
     pages: PageTab[];
 }
 
@@ -48,12 +50,14 @@ watch(state, (value) => {
 const pathOf = (url: string) => url.split('?')[0].replace(/\/+$/, '') || '/';
 const moduleKey = (path: string) => `/${path.split('/')[1] ?? ''}`;
 
-function moduleLabel(key: string, fallback: string) {
+function moduleInfo(key: string, fallback: string) {
     for (const section of navigation) {
         const item = section.items.find((entry) => entry.href === key);
-        if (item) return item.label;
+        if (item) return { label: item.label, icon: item.icon };
     }
-    return fallback;
+    if (key === '/profile') return { label: 'My account', icon: 'users' };
+    if (key === '/notifications') return { label: 'Notifications', icon: 'list' };
+    return { label: fallback, icon: 'list' };
 }
 
 /** Records the page now on screen; called by the layout whenever the URL or title changes. */
@@ -63,13 +67,14 @@ export function trackPage(url: string, title: string) {
     let module = state.modules.find((entry) => entry.key === key);
 
     if (!module) {
-        module = { key, label: moduleLabel(key, title), url, pages: [] };
+        module = { key, ...moduleInfo(key, title), url, pages: [] };
         state.modules.push(module);
-        const closable = state.modules.filter((entry) => entry.key !== HOME);
+        const closable = state.modules.filter((entry) => entry.key !== HOME && !entry.pinned);
         if (closable.length > MAX_MODULES) closeModule(closable[0].key, false);
     }
 
     module.url = url;
+    module.icon ??= moduleInfo(key, title).icon;
     state.active = key;
 
     if (path !== key) {
@@ -86,7 +91,7 @@ export function trackPage(url: string, title: string) {
 
 export function closeModule(key: string, navigate = true) {
     const index = state.modules.findIndex((entry) => entry.key === key);
-    if (index === -1 || key === HOME) return;
+    if (index === -1 || key === HOME || state.modules[index].pinned) return;
 
     state.modules.splice(index, 1);
     if (navigate && state.active === key) {
@@ -109,8 +114,32 @@ export function closePage(moduleKeyValue: string, path: string, currentPath: str
     }
 }
 
-export function closeOthers(key: string) {
-    state.modules = state.modules.filter((entry) => entry.key === key || entry.key === HOME);
+/** Keeps Home, pinned tabs and (optionally) one more; goes Home if the current tab was closed. */
+function keepOnly(keep?: string) {
+    state.modules = state.modules.filter((entry) => entry.key === HOME || entry.pinned || entry.key === keep);
+    if (!state.modules.some((entry) => entry.key === state.active)) router.visit(HOME);
+}
+
+export const closeOthers = (key: string) => keepOnly(key);
+export const closeAll = () => keepOnly();
+
+export function closeToRight(key: string) {
+    const index = state.modules.findIndex((entry) => entry.key === key);
+    const keep = new Set(state.modules.slice(0, index + 1).map((entry) => entry.key));
+    state.modules = state.modules.filter((entry) => keep.has(entry.key) || entry.key === HOME || entry.pinned);
+    if (!state.modules.some((entry) => entry.key === state.active)) router.visit(state.modules[index]?.url ?? HOME);
+}
+
+/** Pinned tabs move to the front, show only their icon and survive "close all". */
+export function togglePin(key: string) {
+    const module = state.modules.find((entry) => entry.key === key);
+    if (!module || key === HOME) return;
+    module.pinned = !module.pinned;
+
+    const home = state.modules.filter((entry) => entry.key === HOME);
+    const pinned = state.modules.filter((entry) => entry.key !== HOME && entry.pinned);
+    const rest = state.modules.filter((entry) => entry.key !== HOME && !entry.pinned);
+    state.modules = [...home, ...pinned, ...rest];
 }
 
 export function useWorkspaceTabs() {

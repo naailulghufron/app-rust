@@ -131,3 +131,25 @@
         @apply flex shrink-0 items-center justify-center rounded-full bg-brand-soft font-semibold text-brand;
     }
 }
+
+/* Print just the record: no app chrome, menus, tabs or toolbars. */
+@media print {
+    header,
+    aside,
+    .no-print,
+    nav[aria-label='Record actions'] {
+        display: none !important;
+    }
+
+    body,
+    main {
+        overflow: visible !important;
+        height: auto !important;
+        background: #fff !important;
+    }
+
+    .panel {
+        break-inside: avoid;
+        box-shadow: none !important;
+    }
+}

@@ -1,3 +1,4 @@
+mod attachment;
 mod backup_schedule;
 mod log_entry;
 mod log_source;
@@ -7,6 +8,7 @@ mod role;
 mod setting;
 mod user;
 
+pub use attachment::{Attachment, Comment};
 pub use backup_schedule::BackupSchedule;
 pub use log_entry::{ACTIVITY, ChainStatus, LEVELS, LogEntry, NewLogEntry};
 pub use log_source::LogSource;

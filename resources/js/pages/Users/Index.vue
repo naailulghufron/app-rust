@@ -68,7 +68,13 @@ watch(search, (value) => {
                         </tr>
                     </thead>
                     <tbody>
-                        <UserRow v-for="user in users.data" :key="user.id" :user="user" show-login>
+                        <UserRow
+                            v-for="user in users.data"
+                            :key="user.id"
+                            :user="user"
+                            show-login
+                            :href="can('users.edit') && manageable(user) ? `/users/${user.id}/edit` : null"
+                        >
                             <td v-if="canAct" class="text-right">
                                 <div v-if="manageable(user)" class="flex justify-end gap-0.5">
                                     <Link
