@@ -8,6 +8,7 @@ import AppLayout from '../../layouts/AppLayout.vue';
 
 interface LogSource {
     id: number;
+    uuid: string;
     name: string;
     description: string | null;
     last_seen_at: string | null;
@@ -30,7 +31,7 @@ const submit = () => form.post('/logs/sources', { preserveScroll: true, onSucces
 
 const destroy = (source: LogSource) => {
     if (confirm(`Delete "${source.name}"? Its API key stops working and all its logs are deleted.`)) {
-        router.delete(`/logs/sources/${source.id}`, { preserveScroll: true });
+        router.delete(`/logs/sources/${source.uuid}`, { preserveScroll: true });
     }
 };
 

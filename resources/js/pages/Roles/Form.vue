@@ -16,7 +16,7 @@ const form = useForm({
     permission_ids: [...props.granted],
 });
 
-const submit = () => (props.role ? form.put(`/roles/${props.role.id}`) : form.post('/roles'));
+const submit = () => (props.role ? form.put(`/roles/${props.role.uuid}`) : form.post('/roles'));
 
 const actions = computed<DockAction[]>(() => [
     {
@@ -34,7 +34,7 @@ const actions = computed<DockAction[]>(() => [
         label: props.role ? 'Back to role' : 'Back to roles',
         icon: 'back',
         group: 'nav',
-        href: props.role ? `/roles/${props.role.id}` : '/roles',
+        href: props.role ? `/roles/${props.role.uuid}` : '/roles',
     },
     {
         key: 'select',

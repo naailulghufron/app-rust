@@ -9,6 +9,7 @@ import Icon from './Icon.vue';
 
 interface FileRow {
     id: number;
+    uuid: string;
     name: string;
     file_name: string;
     size: number;
@@ -18,6 +19,7 @@ interface FileRow {
 
 interface CommentRow {
     id: number;
+    uuid: string;
     body: string;
     author: string | null;
     mine: boolean;
@@ -34,7 +36,7 @@ interface HistoryRow {
 }
 
 /** Slide-over with a record's files, discussion and audit trail. */
-const props = defineProps<{ kind: string; id: number; title: string; canEdit: boolean }>();
+const props = defineProps<{ kind: string; id: string; title: string; canEdit: boolean }>();
 const tab = defineModel<DrawerTab | null>('tab', { default: null });
 
 const base = computed(() => `/records/${props.kind}/${props.id}`);
@@ -93,7 +95,7 @@ async function upload(list: FileList | null | undefined) {
 
 async function removeFile(file: FileRow) {
     if (!confirm(`Remove ${file.file_name}?`)) return;
-    await request('DELETE', `/attachments/${file.id}`);
+    await request('DELETE', `/attachments/${file.uuid}`);
     await load('files');
 }
 
@@ -112,7 +114,7 @@ async function post() {
 }
 
 async function removeComment(comment: CommentRow) {
-    await request('DELETE', `/comments/${comment.id}`);
+    await request('DELETE', `/comments/${comment.uuid}`);
     await load('comments');
 }
 
@@ -241,7 +243,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
                             >
                                 {{ extension(file.file_name) }}
                             </span>
-                            <a :href="`/attachments/${file.id}`" class="min-w-0 flex-1">
+                            <a :href="`/attachments/${file.uuid}`" class="min-w-0 flex-1">
                                 <span class="block truncate text-[13px] font-medium hover:text-brand hover:underline">{{
                                     file.name
                                 }}</span>

@@ -22,7 +22,7 @@ const open = (notification: AppNotification) =>
     );
 
 const remove = (notification: AppNotification) =>
-    router.delete(`/notifications/${notification.id}`, { preserveScroll: true });
+    router.delete(`/notifications/${notification.uuid}`, { preserveScroll: true });
 
 const tabs = [
     { label: 'All', unread: false },

@@ -102,12 +102,12 @@ async fn writes_are_refused_during_a_freeze(app: Application) -> laravel::Result
     app.travel_to(monday_morning());
 
     app.get("/users").acting_as(&admin).await.assert_ok();
-    app.delete(format!("/users/{}", admin.id))
+    app.delete(format!("/users/{}", admin.uuid))
         .acting_as(&admin)
         .header("accept", "application/json")
         .await
         .assert_status(423);
-    app.delete(format!("/users/{}", admin.id))
+    app.delete(format!("/users/{}", admin.uuid))
         .from("/users")
         .acting_as(&admin)
         .header("x-inertia", "true")
@@ -137,7 +137,7 @@ async fn writes_are_allowed_outside_a_freeze(app: Application) -> laravel::Resul
     app.travel_to(monday_morning());
 
     let manager = user_with_role("Manager").await?;
-    app.delete(format!("/users/{}", manager.id))
+    app.delete(format!("/users/{}", manager.uuid))
         .from("/users")
         .acting_as(&admin)
         .await

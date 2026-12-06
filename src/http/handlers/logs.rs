@@ -39,7 +39,12 @@ pub async fn index(Query(filters): Query<LogFilters>) -> laravel::Result<Page> {
         entries = entries.filter(LogEntry::level.eq(filters.level.as_str()));
     }
 
-    if let Ok(id) = filters.user.parse::<u64>() {
+    // Links from a user's page pass their public UUID; the filter box passes the internal ID.
+    let user_id = match filters.user.parse::<laravel::str::Uuid>() {
+        Ok(uuid) => Some(User::first_where(User::uuid.eq(uuid)).await?.map_or(0, |user| user.id)),
+        Err(_) => filters.user.parse::<u64>().ok(),
+    };
+    if let Some(id) = user_id {
         entries = entries.filter(LogEntry::user_id.eq(id));
     }
 

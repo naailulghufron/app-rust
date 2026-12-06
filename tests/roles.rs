@@ -97,7 +97,7 @@ async fn the_super_admin_role_cannot_be_deleted(app: Application) -> laravel::Re
         .first_or_fail()
         .await?;
 
-    app.delete(format!("/roles/{}", role.id))
+    app.delete(format!("/roles/{}", role.uuid))
         .acting_as(&admin)
         .await
         .assert_forbidden();
@@ -111,7 +111,7 @@ async fn the_role_page_shows_permissions_and_members(app: Application) -> larave
     let manager = Role::query().filter(Role::name.eq("Manager")).first_or_fail().await?;
     let member = user_with_role("Manager").await?;
 
-    app.get(format!("/roles/{}", manager.id))
+    app.get(format!("/roles/{}", manager.uuid))
         .acting_as(&admin)
         .await
         .assert_ok()
@@ -127,14 +127,14 @@ async fn admins_can_add_and_remove_role_members(app: Application) -> laravel::Re
     let manager = Role::query().filter(Role::name.eq("Manager")).first_or_fail().await?;
     let user = app::models::User::factory().create().await?;
 
-    app.post(format!("/roles/{}/members", manager.id))
+    app.post(format!("/roles/{}/members", manager.uuid))
         .acting_as(&admin)
         .form([("user_ids[]", user.id.to_string().as_str())])
         .await
         .assert_redirect();
     assert!(user.has_role("Manager").await?);
 
-    app.delete(format!("/roles/{}/members/{}", manager.id, user.id))
+    app.delete(format!("/roles/{}/members/{}", manager.uuid, user.uuid))
         .acting_as(&admin)
         .await
         .assert_redirect();
@@ -153,13 +153,13 @@ async fn admins_cannot_change_super_admin_members_or_their_own(app: Application)
     let admin_role = Role::query().filter(Role::name.eq("Admin")).first_or_fail().await?;
     let user = app::models::User::factory().create().await?;
 
-    app.post(format!("/roles/{}/members", super_admin.id))
+    app.post(format!("/roles/{}/members", super_admin.uuid))
         .acting_as(&admin)
         .form([("user_ids[]", user.id.to_string().as_str())])
         .await
         .assert_forbidden();
 
-    app.delete(format!("/roles/{}/members/{}", admin_role.id, admin.id))
+    app.delete(format!("/roles/{}/members/{}", admin_role.uuid, admin.uuid))
         .acting_as(&admin)
         .await
         .assert_forbidden();

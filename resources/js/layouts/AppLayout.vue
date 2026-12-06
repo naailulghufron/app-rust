@@ -6,6 +6,7 @@ import CommandPalette from '../components/CommandPalette.vue';
 import NotificationBell from '../components/NotificationBell.vue';
 import Icon from '../components/Icon.vue';
 import MenuFlyout from '../components/MenuFlyout.vue';
+import Avatar from '../components/Avatar.vue';
 import Toast from '../components/Toast.vue';
 import WorkspaceTabs from '../components/WorkspaceTabs.vue';
 import { trackPage } from '../composables/useWorkspaceTabs';
@@ -110,14 +111,6 @@ const isOpen = (id: string) => !closedGroups.value.includes(id);
 const toggleGroup = (id: string) => {
     closedGroups.value = isOpen(id) ? [...closedGroups.value, id] : closedGroups.value.filter((group) => group !== id);
 };
-
-const initials = (name: string) =>
-    name
-        .split(' ')
-        .map((part) => part[0])
-        .slice(0, 2)
-        .join('')
-        .toUpperCase();
 </script>
 
 <template>
@@ -163,7 +156,7 @@ const initials = (name: string) =>
                         <div class="text-xs font-medium">{{ user.name }}</div>
                         <div class="text-[11px] text-white/50">{{ user.email }}</div>
                     </div>
-                    <span class="avatar size-7 text-[11px]">{{ initials(user.name) }}</span>
+                    <Avatar :user="user" class="size-7 text-[11px]" />
                     <Icon name="down" class="size-3 text-white/50" />
                 </button>
 

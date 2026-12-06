@@ -142,7 +142,7 @@ async fn admins_can_unlock_an_account(app: Application) -> laravel::Result<()> {
     })
     .await?;
 
-    app.put(format!("/users/{}", user.id))
+    app.put(format!("/users/{}", user.uuid))
         .acting_as(&admin)
         .form([
             ("name", user.name.as_str()),

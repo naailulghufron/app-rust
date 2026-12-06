@@ -2,14 +2,18 @@ use laravel::auth::{Authenticatable, RememberToken};
 use laravel::hash::PasswordHash;
 use laravel::model::{BelongsToMany, Faker, IntoCreate, create, factory, model};
 use laravel::prelude::*;
+use laravel::str::Uuid;
 use laravel::time::Timestamp;
 
 use crate::models::{Permission, Role, SUPER_ADMIN};
 
-#[model]
+#[model(route_key = "uuid")]
 #[derive(Authenticatable)]
 pub struct User {
     pub id: u64,
+    /// Random public ID used in URLs instead of `id`.
+    #[default]
+    pub uuid: Uuid,
     pub name: String,
     pub email: String,
     pub email_verified_at: Option<Timestamp>,
@@ -38,6 +42,8 @@ pub struct User {
     /// Kinds of notification the user turned email off for, e.g. `{"backup.failed": false}`.
     #[serde(skip)]
     pub notification_preferences: Option<serde_json::Value>,
+    /// File name of the profile photo under `avatars/`, random so the URL changes with each upload.
+    pub avatar: Option<String>,
 
     #[belongs_to_many]
     pub roles: BelongsToMany<Role>,

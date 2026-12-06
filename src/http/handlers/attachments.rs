@@ -3,6 +3,7 @@ use laravel::http::UploadedFile;
 use laravel::model::create;
 use laravel::prelude::*;
 use laravel::storage::{self, FileResponse};
+use laravel::str::Uuid;
 use serde_json::{Value, json};
 
 use crate::models::{Attachment, LogEntry, User};
@@ -24,9 +25,9 @@ pub struct UploadAttachment {
 
 pub async fn index(
     Authenticated(user): Authenticated<User>,
-    Params((kind, id)): Params<(String, u64)>,
+    Params((kind, uuid)): Params<(String, Uuid)>,
 ) -> laravel::Result<Json<Value>> {
-    let record = records::authorize(&user, &kind, id, false).await?;
+    let (record, id) = records::resolve(&user, &kind, uuid, false).await?;
 
     let attachments = Attachment::query()
         .filter(Attachment::record_type.eq(record.key()) & Attachment::record_id.eq(id as i64))
@@ -39,10 +40,10 @@ pub async fn index(
 
 pub async fn store(
     Authenticated(user): Authenticated<User>,
-    Params((kind, id)): Params<(String, u64)>,
+    Params((kind, uuid)): Params<(String, Uuid)>,
     Valid(form): Valid<UploadAttachment>,
 ) -> laravel::Result<Json<Value>> {
-    let record = records::authorize(&user, &kind, id, true).await?;
+    let (record, id) = records::resolve(&user, &kind, uuid, true).await?;
 
     let original = form.file.client_name().to_string();
     let extension = original

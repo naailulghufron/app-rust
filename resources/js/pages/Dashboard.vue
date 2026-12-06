@@ -120,7 +120,7 @@ const pending = computed(() => props.totalUsers - props.verifiedUsers);
                                 v-for="user in recentUsers"
                                 :key="user.id"
                                 :user="user"
-                                :href="can('users.edit') ? `/users/${user.id}/edit` : null"
+                                :href="can('users.edit') ? `/users/${user.uuid}/edit` : null"
                             />
                         </tbody>
                     </table>

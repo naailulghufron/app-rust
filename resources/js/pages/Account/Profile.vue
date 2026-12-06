@@ -2,6 +2,7 @@
 import { Form, Head, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
+import AvatarUpload from '../../components/AvatarUpload.vue';
 import FormRow from '../../components/FormRow.vue';
 import AccountLayout from '../../layouts/AccountLayout.vue';
 import type { SharedProps } from '../../types';
@@ -25,6 +26,9 @@ const managed = computed(() => user.value.auth_source !== 'local');
             <div class="panel-head"><span class="panel-title">Personal info</span></div>
 
             <div class="flex flex-col gap-3 p-4">
+                <FormRow label="Photo">
+                    <AvatarUpload :user="user" action="/profile/avatar" />
+                </FormRow>
                 <FormRow label="Display name" :error="errors.name">
                     <input name="name" :value="user.name" autocomplete="name" class="input max-w-sm" />
                 </FormRow>

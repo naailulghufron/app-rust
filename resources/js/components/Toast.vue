@@ -5,17 +5,21 @@ import { onBeforeUnmount, ref } from 'vue';
 const message = ref<string | null>(null);
 let timer: ReturnType<typeof setTimeout> | undefined;
 
-const stop = router.on('flash', (event) => {
-    const toast = event.detail.flash.toast;
+function show(toast: unknown) {
     if (typeof toast !== 'string') return;
 
     message.value = toast;
     clearTimeout(timer);
     timer = setTimeout(() => (message.value = null), 3000);
-});
+}
+
+const stop = router.on('flash', (event) => show(event.detail.flash.toast));
+const fromEvent = (event: Event) => show((event as CustomEvent).detail);
+if (typeof window !== 'undefined') window.addEventListener('app:toast', fromEvent);
 
 onBeforeUnmount(() => {
     stop();
+    if (typeof window !== 'undefined') window.removeEventListener('app:toast', fromEvent);
     clearTimeout(timer);
 });
 </script>

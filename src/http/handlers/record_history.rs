@@ -1,6 +1,7 @@
 use laravel::auth::Authenticated;
 use laravel::db;
 use laravel::prelude::*;
+use laravel::str::Uuid;
 use serde_json::{Value, json};
 
 use crate::models::{LogEntry, User};
@@ -9,9 +10,9 @@ use crate::records;
 /// The audit trail of one record, built from activity-log entries that point at it.
 pub async fn index(
     Authenticated(user): Authenticated<User>,
-    Params((kind, id)): Params<(String, u64)>,
+    Params((kind, uuid)): Params<(String, Uuid)>,
 ) -> laravel::Result<Json<Value>> {
-    let record = records::authorize(&user, &kind, id, false).await?;
+    let (record, id) = records::resolve(&user, &kind, uuid, false).await?;
 
     let entries = LogEntry::query()
         .filter(db::col(format!("context->{}", record.context_key())).eq(id as i64))

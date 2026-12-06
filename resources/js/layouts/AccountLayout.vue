@@ -2,6 +2,7 @@
 import { Link, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
+import Avatar from '../components/Avatar.vue';
 import Icon from '../components/Icon.vue';
 import type { SharedProps } from '../types';
 import AppLayout from './AppLayout.vue';
@@ -31,7 +32,7 @@ const isActive = (href: string) => page.url.split('?')[0] === href;
         <div class="flex max-w-5xl flex-col gap-3 md:flex-row">
             <aside class="flex shrink-0 flex-col gap-3 md:w-60">
                 <div v-if="user" class="panel flex flex-col items-center gap-2 px-3 py-4 text-center">
-                    <span class="avatar size-14 text-xl">{{ user.name.charAt(0).toUpperCase() }}</span>
+                    <Avatar :user="user" class="size-14 text-xl" />
                     <div class="min-w-0">
                         <div class="truncate text-[14px] font-semibold">{{ user.name }}</div>
                         <div class="truncate text-xs text-muted">{{ user.email }}</div>

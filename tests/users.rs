@@ -68,7 +68,7 @@ async fn admins_can_update_a_user_and_keep_the_password(app: Application) -> lar
     let user = create!(User::factory() { password: "password" }).await?;
     let viewer = role_id("Viewer").await?;
 
-    app.put(format!("/users/{}", user.id))
+    app.put(format!("/users/{}", user.uuid))
         .acting_as(&admin)
         .form([
             ("name", "Renamed"),
@@ -99,7 +99,7 @@ async fn users_cannot_change_their_own_roles(app: Application) -> laravel::Resul
     let admin = user_with_role("Admin").await?;
     let viewer = role_id("Viewer").await?;
 
-    app.put(format!("/users/{}", admin.id))
+    app.put(format!("/users/{}", admin.uuid))
         .acting_as(&admin)
         .form([
             ("name", "Me"),
@@ -123,7 +123,7 @@ async fn admins_cannot_grant_or_manage_super_admins(app: Application) -> laravel
     let user = User::factory().create().await?;
     let super_admin = role_id("Super Admin").await?;
 
-    app.put(format!("/users/{}", user.id))
+    app.put(format!("/users/{}", user.uuid))
         .acting_as(&admin)
         .form([
             ("name", "X"),
@@ -133,11 +133,11 @@ async fn admins_cannot_grant_or_manage_super_admins(app: Application) -> laravel
         .await
         .assert_forbidden();
 
-    app.get(format!("/users/{}/edit", owner.id))
+    app.get(format!("/users/{}/edit", owner.uuid))
         .acting_as(&admin)
         .await
         .assert_forbidden();
-    app.delete(format!("/users/{}", owner.id))
+    app.delete(format!("/users/{}", owner.uuid))
         .acting_as(&admin)
         .await
         .assert_forbidden();
@@ -150,13 +150,13 @@ async fn admins_can_delete_a_user_but_not_themselves(app: Application) -> larave
     let admin = user_with_role("Admin").await?;
     let user = User::factory().create().await?;
 
-    app.delete(format!("/users/{}", user.id))
+    app.delete(format!("/users/{}", user.uuid))
         .acting_as(&admin)
         .await
         .assert_redirect_to("/users");
     assert!(User::find(user.id).await?.is_none());
 
-    app.delete(format!("/users/{}", admin.id))
+    app.delete(format!("/users/{}", admin.uuid))
         .acting_as(&admin)
         .await
         .assert_forbidden();
@@ -170,11 +170,11 @@ async fn managers_cannot_change_users(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
 
     app.get("/users/create").acting_as(&manager).await.assert_forbidden();
-    app.get(format!("/users/{}/edit", user.id))
+    app.get(format!("/users/{}/edit", user.uuid))
         .acting_as(&manager)
         .await
         .assert_forbidden();
-    app.delete(format!("/users/{}", user.id))
+    app.delete(format!("/users/{}", user.uuid))
         .acting_as(&manager)
         .await
         .assert_forbidden();

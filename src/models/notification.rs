@@ -1,6 +1,7 @@
-use laravel::db;
 use laravel::model::{create, model};
+use laravel::str::Uuid;
 use laravel::time::Timestamp;
+use laravel::{broadcast, db};
 use serde::Serialize;
 
 use crate::jobs::SendEmail;
@@ -55,9 +56,12 @@ pub struct Kind {
 }
 
 /// An in-app notification for one user.
-#[model]
+#[model(route_key = "uuid")]
 pub struct Notification {
     pub id: u64,
+    /// Random public ID used in URLs instead of `id`.
+    #[default]
+    pub uuid: Uuid,
     pub user_id: u64,
     pub kind: String,
     #[default]
@@ -102,7 +106,7 @@ pub async fn notify(users: &[User], notice: Notice) -> laravel::Result<()> {
     let mail = MailSettings::load().await?;
 
     for user in users {
-        create!(Notification {
+        let notification = create!(Notification {
             user_id: user.id,
             kind: notice.kind,
             level: notice.level,
@@ -111,6 +115,10 @@ pub async fn notify(users: &[User], notice: Notice) -> laravel::Result<()> {
             url: notice.url.as_deref(),
         })
         .await?;
+
+        broadcast::private(format!("users.{}", user.id))
+            .send("notification.created", serde_json::to_value(&notification)?)
+            .await?;
 
         if mail.enabled && user.is_active && user.wants_email(notice.kind) {
             SendEmail {

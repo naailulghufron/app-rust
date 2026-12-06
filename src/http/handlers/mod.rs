@@ -20,5 +20,6 @@ pub mod role_members;
 pub mod roles;
 pub mod session;
 pub mod system;
+pub mod user_avatars;
 pub mod user_options;
 pub mod users;

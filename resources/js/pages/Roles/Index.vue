@@ -33,7 +33,7 @@ const initials = (name: string) =>
         .join('')
         .toUpperCase();
 
-const open = (role: Role) => router.visit(`/roles/${role.id}`);
+const open = (role: Role) => router.visit(`/roles/${role.uuid}`);
 </script>
 
 <template>
@@ -83,7 +83,7 @@ const open = (role: Role) => router.visit(`/roles/${role.id}`);
                                         <Icon name="shield" class="size-3.5" />
                                     </span>
                                     <Link
-                                        :href="`/roles/${role.id}`"
+                                        :href="`/roles/${role.uuid}`"
                                         class="font-medium hover:text-brand hover:underline"
                                         @click.stop
                                     >

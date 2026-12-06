@@ -92,9 +92,12 @@ pub async fn security_headers(request: Request, next: Next) -> Response {
     if !laravel::config().app.env.is_local() {
         response = response.with_header(
             "content-security-policy",
-            "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; \
-             font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; \
-             frame-ancestors 'self'",
+            format!(
+                "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; \
+                 font-src 'self'; connect-src 'self' {}; object-src 'none'; base-uri 'self'; form-action 'self'; \
+                 frame-ancestors 'self'",
+                websocket_origin()
+            ),
         );
     }
 
@@ -148,4 +151,19 @@ pub async fn write_freeze(request: Request, next: Next) -> laravel::Result<Respo
     }
 
     Err(laravel::abort_with(423, message))
+}
+
+/// The Reverb server the browser opens its notification socket to.
+fn websocket_origin() -> String {
+    let env = |name: &str, fallback: &str| std::env::var(name).unwrap_or_else(|_| fallback.into());
+    let scheme = if env("REVERB_SCHEME", "https") == "https" {
+        "wss"
+    } else {
+        "ws"
+    };
+    format!(
+        "{scheme}://{}:{}",
+        env("REVERB_HOST", "localhost"),
+        env("REVERB_PORT", "443")
+    )
 }

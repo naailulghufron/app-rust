@@ -10,7 +10,7 @@ async fn editors_can_attach_download_and_remove_files(app: Application) -> larav
     let admin = user_with_role("Admin").await?;
     let user = User::factory().create().await?;
 
-    app.post(format!("/records/users/{}/attachments", user.id))
+    app.post(format!("/records/users/{}/attachments", user.uuid))
         .acting_as(&admin)
         .header("accept", "application/json")
         .attach("file", Upload::from_data(b"%PDF-1.4 contract".to_vec(), "contract.pdf"))
@@ -24,19 +24,19 @@ async fn editors_can_attach_download_and_remove_files(app: Application) -> larav
     assert!(!attachment.path.contains("contract"), "stored under a random name");
     disk.assert_exists(&attachment.path).await;
 
-    app.get(format!("/records/users/{}/attachments", user.id))
+    app.get(format!("/records/users/{}/attachments", user.uuid))
         .acting_as(&admin)
         .header("accept", "application/json")
         .await
         .assert_json_path("data.0.file_name", "contract.pdf");
 
-    app.get(format!("/attachments/{}", attachment.id))
+    app.get(format!("/attachments/{}", attachment.uuid))
         .acting_as(&admin)
         .await
         .assert_ok()
         .assert_header_contains("content-disposition", "attachment");
 
-    app.delete(format!("/attachments/{}", attachment.id))
+    app.delete(format!("/attachments/{}", attachment.uuid))
         .acting_as(&admin)
         .header("accept", "application/json")
         .await
@@ -53,7 +53,7 @@ async fn dangerous_file_types_are_refused(app: Application) -> laravel::Result<(
     let user = User::factory().create().await?;
 
     for name in ["page.html", "image.svg", "script.js"] {
-        app.post(format!("/records/users/{}/attachments", user.id))
+        app.post(format!("/records/users/{}/attachments", user.uuid))
             .acting_as(&admin)
             .header("accept", "application/json")
             .attach("file", Upload::from_data(b"<script>alert(1)</script>".to_vec(), name))
@@ -70,7 +70,7 @@ async fn records_are_hidden_without_permission(app: Application) -> laravel::Res
     let manager = user_with_role("Manager").await?;
     let user = User::factory().create().await?;
 
-    app.get(format!("/records/users/{}/attachments", user.id))
+    app.get(format!("/records/users/{}/attachments", user.uuid))
         .acting_as(&viewer)
         .header("accept", "application/json")
         .await
@@ -82,7 +82,7 @@ async fn records_are_hidden_without_permission(app: Application) -> laravel::Res
         .assert_not_found();
 
     // Managers may view users but not edit them, so they can't upload.
-    app.post(format!("/records/users/{}/attachments", user.id))
+    app.post(format!("/records/users/{}/attachments", user.uuid))
         .acting_as(&manager)
         .header("accept", "application/json")
         .attach("file", Upload::from_data(b"x".to_vec(), "a.pdf"))
@@ -98,7 +98,7 @@ async fn viewers_of_a_record_can_comment_and_delete_their_own(app: Application) 
     let other = user_with_role("Manager").await?;
     let subject = User::factory().create().await?;
 
-    app.post(format!("/records/users/{}/comments", subject.id))
+    app.post(format!("/records/users/{}/comments", subject.uuid))
         .acting_as(&manager)
         .json(json!({ "body": "Please confirm this account" }))
         .await
@@ -108,7 +108,7 @@ async fn viewers_of_a_record_can_comment_and_delete_their_own(app: Application) 
         .await?
         .unwrap();
 
-    app.get(format!("/records/users/{}/comments", subject.id))
+    app.get(format!("/records/users/{}/comments", subject.uuid))
         .acting_as(&other)
         .header("accept", "application/json")
         .await
@@ -116,12 +116,12 @@ async fn viewers_of_a_record_can_comment_and_delete_their_own(app: Application) 
         .assert_json_path("data.0.mine", false);
 
     // Another manager can't delete it: removing other people's comments needs users.edit.
-    app.delete(format!("/comments/{}", comment.id))
+    app.delete(format!("/comments/{}", comment.uuid))
         .acting_as(&other)
         .header("accept", "application/json")
         .await
         .assert_not_found();
-    app.delete(format!("/comments/{}", comment.id))
+    app.delete(format!("/comments/{}", comment.uuid))
         .acting_as(&manager)
         .header("accept", "application/json")
         .await
@@ -149,7 +149,7 @@ async fn record_history_comes_from_the_audit_log(app: Application) -> laravel::R
     )
     .await?;
 
-    app.get(format!("/records/roles/{}/history", role.id))
+    app.get(format!("/records/roles/{}/history", role.uuid))
         .acting_as(&admin)
         .header("accept", "application/json")
         .await

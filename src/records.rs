@@ -1,6 +1,7 @@
 //! Records that support attachments, comments and history, and who may see or change them.
 
 use laravel::prelude::*;
+use laravel::str::Uuid;
 
 use crate::models::{Role, User};
 
@@ -42,6 +43,14 @@ impl RecordType {
         }
     }
 
+    /// The internal ID of the record a URL's public UUID names.
+    async fn find(self, uuid: Uuid) -> laravel::Result<Option<u64>> {
+        Ok(match self {
+            RecordType::User => User::first_where(User::uuid.eq(uuid)).await?.map(|user| user.id),
+            RecordType::Role => Role::first_where(Role::uuid.eq(uuid)).await?.map(|role| role.id),
+        })
+    }
+
     async fn exists(self, id: u64) -> laravel::Result<bool> {
         Ok(match self {
             RecordType::User => User::find(id).await?.is_some(),
@@ -60,4 +69,12 @@ pub async fn authorize(user: &User, segment: &str, id: u64, write: bool) -> lara
     laravel::abort_unless(allowed && record.exists(id).await?, 404)?;
 
     Ok(record)
+}
+
+/// Like [`authorize`], for a `{type}/{uuid}` URL; returns the record's internal ID too.
+pub async fn resolve(user: &User, segment: &str, uuid: Uuid, write: bool) -> laravel::Result<(RecordType, u64)> {
+    let record = RecordType::parse(segment).or_abort(404)?;
+    let id = record.find(uuid).await?.or_abort(404)?;
+
+    Ok((authorize(user, segment, id, write).await?, id))
 }

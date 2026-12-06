@@ -95,7 +95,7 @@ pub async fn store(
 
     inertia::flash("toast", "Role created.")?;
 
-    Ok(Redirect::to(format!("/roles/{}", role.id)))
+    Ok(Redirect::to(format!("/roles/{}", role.uuid)))
 }
 
 pub async fn edit(role: Role) -> laravel::Result<Page> {
@@ -138,7 +138,7 @@ pub async fn update(
 
     inertia::flash("toast", "Role updated.")?;
 
-    Ok(Redirect::to(format!("/roles/{}", role.id)))
+    Ok(Redirect::to(format!("/roles/{}", role.uuid)))
 }
 
 pub async fn destroy(Authenticated(user): Authenticated<User>, role: Role) -> laravel::Result<Redirect> {

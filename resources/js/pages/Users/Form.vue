@@ -3,6 +3,7 @@ import { Head, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 import ActionDock from '../../components/ActionDock.vue';
+import AvatarUpload from '../../components/AvatarUpload.vue';
 import RecordDrawer from '../../components/RecordDrawer.vue';
 import { useRecordActions } from '../../composables/useRecordActions';
 import { usePermissions } from '../../composables/usePermissions';
@@ -35,14 +36,14 @@ const roleOptions = computed(() =>
 
 const submit = () =>
     props.user
-        ? form.put(`/users/${props.user.id}`, { onFinish: () => form.reset('password', 'password_confirmation') })
+        ? form.put(`/users/${props.user.uuid}`, { onFinish: () => form.reset('password', 'password_confirmation') })
         : form.post('/users', { onFinish: () => form.reset('password', 'password_confirmation') });
 
 const record = useRecordActions(() => props.user?.name ?? 'User');
 
 const destroy = () => {
     if (props.user && confirm(`Delete ${props.user.name} (${props.user.email})? This cannot be undone.`)) {
-        router.delete(`/users/${props.user.id}`);
+        router.delete(`/users/${props.user.uuid}`);
     }
 };
 
@@ -62,7 +63,7 @@ const actions = computed<DockAction[]>(() => [
         ? ([
               ...record.actions([
                   { label: 'Copy email address', onClick: () => navigator.clipboard.writeText(props.user!.email) },
-                  { label: 'Actions by this user', href: `/logs?user=${props.user.id}` },
+                  { label: 'Actions by this user', href: `/logs?user=${props.user.uuid}` },
                   { label: 'New user', href: '/users/create' },
               ]),
           ] satisfies DockAction[])
@@ -90,6 +91,10 @@ const field = 'grid items-start gap-1 sm:grid-cols-[10rem_1fr] sm:gap-3';
             <section class="panel">
                 <div class="panel-head"><span class="panel-title">Account</span></div>
                 <div class="flex flex-col gap-3 p-4">
+                    <div v-if="user" :class="field">
+                        <span class="label sm:pt-1.5">Photo</span>
+                        <AvatarUpload :user="user" :action="`/users/${user.uuid}/avatar`" />
+                    </div>
                     <label :class="field">
                         <span class="label sm:pt-1.5">Name</span>
                         <span class="flex flex-col gap-1">
@@ -212,7 +217,7 @@ const field = 'grid items-start gap-1 sm:grid-cols-[10rem_1fr] sm:gap-3';
             v-if="user"
             v-model:tab="record.drawer.value"
             kind="users"
-            :id="user.id"
+            :id="user.uuid"
             :title="user.name"
             :can-edit="can('users.edit')"
         />

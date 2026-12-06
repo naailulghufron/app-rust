@@ -1,4 +1,5 @@
 use laravel::model::{BelongsToMany, model};
+use laravel::str::Uuid;
 use laravel::time::Timestamp;
 
 use crate::models::{Permission, User};
@@ -6,9 +7,12 @@ use crate::models::{Permission, User};
 /// A role that bypasses every permission check, like Spatie's `Gate::before` super-admin pattern.
 pub const SUPER_ADMIN: &str = "Super Admin";
 
-#[model]
+#[model(route_key = "uuid")]
 pub struct Role {
     pub id: u64,
+    /// Random public ID used in URLs instead of `id`.
+    #[default]
+    pub uuid: Uuid,
     pub name: String,
     pub description: Option<String>,
     pub created_at: Timestamp,

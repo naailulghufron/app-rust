@@ -19,7 +19,7 @@ const manageable = (user: User) => !isSuperAdmin(user) || hasRole('Super Admin')
 
 const destroy = (user: User) => {
     if (confirm(`Delete ${user.name} (${user.email})? This cannot be undone.`)) {
-        router.delete(`/users/${user.id}`, { preserveScroll: true });
+        router.delete(`/users/${user.uuid}`, { preserveScroll: true });
     }
 };
 const currentUserId = usePage<SharedProps>().props.auth.user?.id;
@@ -73,13 +73,13 @@ watch(search, (value) => {
                             :key="user.id"
                             :user="user"
                             show-login
-                            :href="can('users.edit') && manageable(user) ? `/users/${user.id}/edit` : null"
+                            :href="can('users.edit') && manageable(user) ? `/users/${user.uuid}/edit` : null"
                         >
                             <td v-if="canAct" class="text-right">
                                 <div v-if="manageable(user)" class="flex justify-end gap-0.5">
                                     <Link
                                         v-if="can('users.edit')"
-                                        :href="`/users/${user.id}/edit`"
+                                        :href="`/users/${user.uuid}/edit`"
                                         title="Edit"
                                         class="rounded p-1 text-muted hover:bg-subtle hover:text-brand"
                                     >

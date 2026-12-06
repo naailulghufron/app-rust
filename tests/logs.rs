@@ -132,7 +132,7 @@ async fn admins_can_register_and_delete_a_source(app: Application) -> laravel::R
     })
     .await?;
 
-    app.delete(format!("/logs/sources/{}", source.id))
+    app.delete(format!("/logs/sources/{}", source.uuid))
         .acting_as(&admin)
         .await
         .assert_redirect_to("/logs/sources");

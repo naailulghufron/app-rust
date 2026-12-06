@@ -5,7 +5,7 @@ use laravel::prelude::*;
 use crate::http::handlers::{
     account, analytics, attachments, backup_restores, backup_schedules, backup_uploads, backups, comments, dashboard,
     favorites, log_sources, log_verifications, logs, microsoft_login, notification_reads, notifications,
-    record_history, role_members, roles, session, system, user_options, users,
+    record_history, role_members, roles, session, system, user_avatars, user_options, users,
 };
 use crate::http::middleware::{account_guard, permission};
 
@@ -46,6 +46,13 @@ pub fn routes(route: &mut Router) {
         route
             .delete("/users/{user}", users::destroy)
             .middleware(permission("users.delete"));
+        route.get("/users/{user}/avatar", user_avatars::show);
+        route
+            .post("/users/{user}/avatar", user_avatars::store)
+            .middleware(permission("users.edit"));
+        route
+            .delete("/users/{user}/avatar", user_avatars::destroy)
+            .middleware(permission("users.edit"));
 
         route.get("/roles", roles::index).middleware(permission("roles.view"));
         route
@@ -171,6 +178,8 @@ pub fn routes(route: &mut Router) {
         route
             .post("/system/mail/test", system::mail_tests::store)
             .middleware(permission("settings.manage"));
+        route.post("/profile/avatar", account::avatar::store);
+        route.delete("/profile/avatar", account::avatar::destroy);
         route.get("/profile", account::profile::edit);
         route.put("/profile", account::profile::update);
         route.get("/profile/security", account::password::edit);

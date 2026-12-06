@@ -1,11 +1,15 @@
 use laravel::model::{create, model};
+use laravel::str::Uuid;
 use laravel::time::Timestamp;
 use sha2::{Digest, Sha256};
 
 /// An external application allowed to send logs to the collector API.
-#[model]
+#[model(route_key = "uuid")]
 pub struct LogSource {
     pub id: u64,
+    /// Random public ID used in URLs instead of `id`.
+    #[default]
+    pub uuid: Uuid,
     pub name: String,
     pub description: Option<String>,
     #[serde(skip)]

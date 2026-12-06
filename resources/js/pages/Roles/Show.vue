@@ -33,11 +33,11 @@ const filteredMembers = computed(() => {
 });
 
 const addMembers = () =>
-    adding.post(`/roles/${props.role.id}/members`, { preserveScroll: true, onSuccess: () => adding.reset() });
+    adding.post(`/roles/${props.role.uuid}/members`, { preserveScroll: true, onSuccess: () => adding.reset() });
 
 const remove = (user: User) => {
     if (confirm(`Remove ${user.name} from ${props.role.name}?`)) {
-        router.delete(`/roles/${props.role.id}/members/${user.id}`, { preserveScroll: true });
+        router.delete(`/roles/${props.role.uuid}/members/${user.uuid}`, { preserveScroll: true });
     }
 };
 
@@ -46,7 +46,13 @@ const record = useRecordActions(() => props.role.name);
 const actions = computed<DockAction[]>(() => [
     ...(can('roles.edit') && !isSuperAdmin.value
         ? ([
-              { key: 'edit', label: 'Edit role', icon: 'edit', tone: 'primary', href: `/roles/${props.role.id}/edit` },
+              {
+                  key: 'edit',
+                  label: 'Edit role',
+                  icon: 'edit',
+                  tone: 'primary',
+                  href: `/roles/${props.role.uuid}/edit`,
+              },
           ] satisfies DockAction[])
         : []),
     { key: 'back', label: 'Back to roles', icon: 'back', group: 'nav', href: '/roles' },
@@ -81,7 +87,7 @@ const actions = computed<DockAction[]>(() => [
 
 const destroy = () => {
     if (confirm(`Delete role "${props.role.name}"? ${props.members.length} member(s) lose its permissions.`)) {
-        router.delete(`/roles/${props.role.id}`);
+        router.delete(`/roles/${props.role.uuid}`);
     }
 };
 </script>
@@ -195,7 +201,7 @@ const destroy = () => {
                                         }}</span>
                                         <Link
                                             v-if="can('users.edit')"
-                                            :href="`/users/${user.id}/edit`"
+                                            :href="`/users/${user.uuid}/edit`"
                                             class="font-medium hover:text-brand hover:underline"
                                         >
                                             {{ user.name }}
@@ -247,7 +253,7 @@ const destroy = () => {
         <RecordDrawer
             v-model:tab="record.drawer.value"
             kind="roles"
-            :id="role.id"
+            :id="role.uuid"
             :title="role.name"
             :can-edit="can('roles.edit')"
         />

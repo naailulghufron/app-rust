@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 mod app;
+pub mod avatars;
 pub mod backups;
 pub mod config;
 mod console;

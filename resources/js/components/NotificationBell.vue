@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 import { formatDateTime } from '../lib/datetime';
+import { echo } from '../lib/echo';
 import type { AppNotification, SharedProps } from '../types';
 import Icon from './Icon.vue';
 
@@ -29,6 +30,21 @@ function openNotification(notification: AppNotification) {
         },
     );
 }
+
+// New notifications arrive over the socket; refresh the badge and list without a page visit.
+let channel: string | null = null;
+onMounted(() => {
+    const userId = page.props.auth?.user?.id;
+    const connection = echo();
+    if (!userId || !connection) return;
+
+    channel = `users.${userId}`;
+    connection.private(channel).listen('.notification.created', (notification: AppNotification) => {
+        router.reload({ only: ['notifications'] });
+        window.dispatchEvent(new CustomEvent('app:toast', { detail: notification.title }));
+    });
+});
+onBeforeUnmount(() => channel && echo()?.leave(channel));
 
 const markAllRead = () => router.post('/notifications/read', {}, { preserveScroll: true });
 </script>

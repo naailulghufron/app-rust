@@ -65,7 +65,7 @@ async fn no_email_is_queued_while_smtp_is_off(app: Application) -> laravel::Resu
         .assert_valid(&[]);
 
     assert_eq!(Notification::unread_count(user.id).await?, 1);
-    queue.assert_nothing_pushed();
+    queue.assert_not_pushed::<SendEmail>();
 
     Ok(())
 }
@@ -88,14 +88,14 @@ async fn users_can_opt_out_of_email_per_kind(app: Application) -> laravel::Resul
     let manager = app::models::Role::first_where(app::models::Role::name.eq("Manager"))
         .await?
         .unwrap();
-    app.post(format!("/roles/{}/members", manager.id))
+    app.post(format!("/roles/{}/members", manager.uuid))
         .acting_as(&admin)
         .form([("user_ids[]", user.id.to_string().as_str())])
         .await
         .assert_redirect();
 
     assert_eq!(Notification::unread_count(user.id).await?, 1);
-    queue.assert_nothing_pushed();
+    queue.assert_not_pushed::<SendEmail>();
 
     Ok(())
 }
@@ -118,7 +118,7 @@ async fn notifications_can_be_read_and_are_private(app: Application) -> laravel:
         .await
         .assert_ok()
         .assert_dont_see("for the other user");
-    app.delete(format!("/notifications/{}", notification.id))
+    app.delete(format!("/notifications/{}", notification.uuid))
         .acting_as(&user)
         .await
         .assert_not_found();
@@ -194,6 +194,29 @@ async fn the_test_email_reports_connection_errors(app: Application) -> laravel::
             .exists()
             .await?
     );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn new_notifications_are_pushed_to_the_users_private_channel(_app: Application) -> laravel::Result<()> {
+    let broadcasts = laravel::broadcast::fake();
+    let user = user_with_role("Viewer").await?;
+
+    app::models::notify(
+        std::slice::from_ref(&user),
+        app::models::Notice::new(
+            "account.roles_changed",
+            "info",
+            "Roles changed",
+            "You are now an editor",
+        ),
+    )
+    .await?;
+
+    let records = broadcasts.broadcast_named("notification.created");
+    assert_eq!(records[0].channels, [format!("private-users.{}", user.id)]);
+    assert_eq!(records[0].payload["title"], "Roles changed");
 
     Ok(())
 }

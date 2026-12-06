@@ -11,7 +11,7 @@
         "ssr": "node bootstrap/ssr/app.js",
         "types:check": "vue-tsc --noEmit",
         "audit:js": "npm audit --omit=dev --audit-level=moderate",
-        "check": "vp check",
+        "check": "vp check && node scripts/check-controls.mjs",
         "check:fix": "vp check --fix"
     },
     "dependencies": {
@@ -21,6 +21,8 @@
         "@tailwindcss/vite": "^4.3.3",
         "@vitejs/plugin-vue": "^6.1.1",
         "flatpickr": "^4.6.13",
+        "laravel-echo": "^2.6.3",
+        "pusher-js": "^8.6.0",
         "tailwindcss": "^4.3.3",
         "typescript": "^5.9.3",
         "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",

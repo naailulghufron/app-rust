@@ -151,9 +151,9 @@ function submit() {
                 >
                     <div class="flex flex-wrap items-center gap-2">
                         <input v-model="window.label" class="input max-w-xs" placeholder="Month-end closing" />
-                        <input v-model="window.from" type="time" class="input w-28" />
+                        <span class="w-28"><DatePicker v-model="window.from" mode="time" :clearable="false" /></span>
                         <span class="text-xs text-muted">to</span>
-                        <input v-model="window.to" type="time" class="input w-28" />
+                        <span class="w-28"><DatePicker v-model="window.to" mode="time" :clearable="false" /></span>
                         <button
                             type="button"
                             class="btn ml-auto"
@@ -182,9 +182,11 @@ function submit() {
                     </div>
                     <div class="flex flex-wrap items-center gap-2 text-xs text-muted">
                         From date
-                        <input v-model="window.starts_on" type="date" class="input w-40" />
+                        <span class="w-40"><DatePicker v-model="window.starts_on" /></span>
                         until
-                        <input v-model="window.ends_on" type="date" class="input w-40" />
+                        <span class="w-40"
+                            ><DatePicker v-model="window.ends_on" :min-date="window.starts_on || undefined"
+                        /></span>
                         <span>(optional)</span>
                     </div>
                     <span

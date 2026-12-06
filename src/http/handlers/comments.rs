@@ -1,6 +1,7 @@
 use laravel::auth::Authenticated;
 use laravel::model::create;
 use laravel::prelude::*;
+use laravel::str::Uuid;
 use serde_json::{Value, json};
 
 use crate::models::{Comment, LogEntry, User};
@@ -15,9 +16,9 @@ pub struct StoreComment {
 
 pub async fn index(
     Authenticated(user): Authenticated<User>,
-    Params((kind, id)): Params<(String, u64)>,
+    Params((kind, uuid)): Params<(String, Uuid)>,
 ) -> laravel::Result<Json<Value>> {
-    let record = records::authorize(&user, &kind, id, false).await?;
+    let (record, id) = records::resolve(&user, &kind, uuid, false).await?;
 
     let comments = Comment::query()
         .filter(Comment::record_type.eq(record.key()) & Comment::record_id.eq(id as i64))
@@ -43,11 +44,11 @@ pub async fn index(
 
 pub async fn store(
     Authenticated(user): Authenticated<User>,
-    Params((kind, id)): Params<(String, u64)>,
+    Params((kind, uuid)): Params<(String, Uuid)>,
     Valid(form): Valid<StoreComment>,
 ) -> laravel::Result<Json<Value>> {
     // Anyone who can view the record may discuss it.
-    let record = records::authorize(&user, &kind, id, false).await?;
+    let (record, id) = records::resolve(&user, &kind, uuid, false).await?;
 
     let comment = create!(Comment {
         record_type: record.key(),

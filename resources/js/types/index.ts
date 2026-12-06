@@ -1,5 +1,6 @@
 export interface User {
     id: number;
+    uuid: string;
     name: string;
     email: string;
     email_verified_at: string | null;
@@ -12,6 +13,7 @@ export interface User {
     last_login_ip: string | null;
     password_changed_at: string | null;
     auth_source: string;
+    avatar?: string | null;
     roles?: Role[];
 }
 
@@ -23,6 +25,7 @@ export interface Permission {
 
 export interface Role {
     id: number;
+    uuid: string;
     name: string;
     description: string | null;
     permissions_count?: number;
@@ -42,6 +45,7 @@ export interface AppSettings {
 
 export interface AppNotification {
     id: number;
+    uuid: string;
     kind: string;
     level: 'info' | 'success' | 'warning' | 'danger';
     title: string;

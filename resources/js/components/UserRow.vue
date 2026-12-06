@@ -3,6 +3,7 @@ import { formatDate, formatDateTime } from '../lib/datetime';
 import { router } from '@inertiajs/vue3';
 
 import type { User } from '../types';
+import Avatar from './Avatar.vue';
 
 const props = defineProps<{ user: User; showLogin?: boolean; href?: string | null }>();
 
@@ -28,7 +29,7 @@ const date = (at: string) => formatDate(at);
         <td class="w-14 font-mono text-[11.5px] text-muted tabular-nums">{{ String(user.id).padStart(5, '0') }}</td>
         <td>
             <div class="flex items-center gap-2">
-                <span class="avatar size-5 text-[9.5px]">{{ user.name.charAt(0).toUpperCase() }}</span>
+                <Avatar :user="user" class="size-5 text-[9.5px]" />
                 <span class="font-medium">{{ user.name }}</span>
             </div>
         </td>
