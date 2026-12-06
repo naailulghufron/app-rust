@@ -7,11 +7,13 @@ import NotificationBell from '../components/NotificationBell.vue';
 import Icon from '../components/Icon.vue';
 import MenuFlyout from '../components/MenuFlyout.vue';
 import Toast from '../components/Toast.vue';
+import WorkspaceTabs from '../components/WorkspaceTabs.vue';
+import { trackPage } from '../composables/useWorkspaceTabs';
 import { usePermissions } from '../composables/usePermissions';
 import { actions, navigation } from '../navigation';
 import type { SharedProps } from '../types';
 
-defineProps<{ title: string; breadcrumbs?: string[] }>();
+const props = defineProps<{ title: string; breadcrumbs?: string[] }>();
 
 const page = usePage<SharedProps>();
 const user = computed(() => page.props.auth.user);
@@ -73,6 +75,13 @@ const sectionActive = (id: string) =>
 watch(
     () => page.url,
     () => (flyout.value = null),
+);
+
+// Every page using this layout becomes (or updates) a workspace tab.
+watch(
+    () => [page.url, props.title] as const,
+    ([url, title]) => trackPage(url, title),
+    { immediate: true },
 );
 
 const isActive = (href: string) =>
@@ -266,6 +275,7 @@ const initials = (name: string) =>
             />
 
             <main class="min-w-0 flex-1 overflow-y-auto">
+                <WorkspaceTabs />
                 <div class="border-b border-line bg-surface px-5 py-2.5">
                     <div v-if="breadcrumbs" class="mb-0.5 flex items-center gap-1 text-[11px] text-muted">
                         <template v-for="(crumb, index) in breadcrumbs" :key="crumb">
