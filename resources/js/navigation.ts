@@ -10,12 +10,14 @@ export interface NavItem {
 export interface NavSection {
     id: string;
     label: string;
+    icon: NavItem['icon'];
     items: NavItem[];
 }
 
 export const navigation: NavSection[] = [
     {
         id: 'home',
+        icon: 'home',
         label: 'Home',
         items: [
             {
@@ -29,6 +31,7 @@ export const navigation: NavSection[] = [
     },
     {
         id: 'reports',
+        icon: 'chart',
         label: 'Reports',
         items: [
             {
@@ -42,6 +45,7 @@ export const navigation: NavSection[] = [
     },
     {
         id: 'access',
+        icon: 'users',
         label: 'Users & access',
         items: [
             { label: 'Users', href: '/users', icon: 'users', permission: 'users.view', keywords: 'accounts people' },
@@ -56,6 +60,7 @@ export const navigation: NavSection[] = [
     },
     {
         id: 'monitoring',
+        icon: 'list',
         label: 'Monitoring',
         items: [
             { label: 'Logs', href: '/logs', icon: 'list', permission: 'logs.view', keywords: 'audit activity events' },
@@ -63,6 +68,7 @@ export const navigation: NavSection[] = [
     },
     {
         id: 'system',
+        icon: 'settings',
         label: 'System',
         items: [
             {

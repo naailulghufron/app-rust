@@ -5,9 +5,10 @@ import { computed, ref, watch } from 'vue';
 import CommandPalette from '../components/CommandPalette.vue';
 import NotificationBell from '../components/NotificationBell.vue';
 import Icon from '../components/Icon.vue';
+import MenuFlyout from '../components/MenuFlyout.vue';
 import Toast from '../components/Toast.vue';
 import { usePermissions } from '../composables/usePermissions';
-import { navigation } from '../navigation';
+import { actions, navigation } from '../navigation';
 import type { SharedProps } from '../types';
 
 defineProps<{ title: string; breadcrumbs?: string[] }>();
@@ -53,6 +54,25 @@ const sections = computed(() =>
             items: section.items.filter((item) => !item.permission || can(item.permission)),
         }))
         .filter((section) => section.items.length),
+);
+
+const flyout = ref<string | null>(null);
+const flyoutSection = computed(() => sections.value.find((section) => section.id === flyout.value) ?? null);
+const flyoutActions = computed(() => {
+    const section = flyoutSection.value;
+    if (!section) return [];
+    return actions.filter(
+        (action) =>
+            (!action.permission || can(action.permission)) &&
+            section.items.some((item) => action.href === item.href || action.href.startsWith(`${item.href}/`)),
+    );
+});
+const sectionActive = (id: string) =>
+    sections.value.find((section) => section.id === id)?.items.some((item) => isActive(item.href)) ?? false;
+
+watch(
+    () => page.url,
+    () => (flyout.value = null),
 );
 
 const isActive = (href: string) =>
@@ -162,10 +182,35 @@ const initials = (name: string) =>
             />
 
             <aside
-                :class="[sidebarOpen ? 'translate-x-0' : '-translate-x-full', collapsed ? 'lg:w-14' : 'lg:w-56']"
+                :class="[
+                    sidebarOpen ? 'translate-x-0' : '-translate-x-full',
+                    collapsed ? 'lg:w-14 lg:border-r-0 lg:bg-shell' : 'lg:w-56',
+                ]"
                 class="fixed top-11 bottom-0 z-40 flex w-56 shrink-0 flex-col border-r border-line bg-surface transition-[transform,width] lg:static lg:translate-x-0"
             >
-                <nav class="flex-1 overflow-y-auto py-2">
+                <nav v-if="collapsed" class="hidden flex-1 flex-col items-center gap-1 overflow-y-auto py-2 lg:flex">
+                    <button
+                        v-for="section in sections"
+                        :key="section.id"
+                        :title="section.label"
+                        :aria-expanded="flyout === section.id"
+                        :class="
+                            flyout === section.id || sectionActive(section.id)
+                                ? 'bg-white/15 text-white'
+                                : 'text-white/60 hover:bg-white/10 hover:text-white'
+                        "
+                        class="relative flex size-10 items-center justify-center rounded transition-colors"
+                        @click="flyout = flyout === section.id ? null : section.id"
+                    >
+                        <span
+                            v-if="sectionActive(section.id)"
+                            class="absolute top-2 bottom-2 -left-2 w-0.5 rounded-full bg-rose-400"
+                        />
+                        <Icon :name="section.icon" class="size-5" />
+                    </button>
+                </nav>
+
+                <nav :class="{ 'lg:hidden': collapsed }" class="flex-1 overflow-y-auto py-2">
                     <div v-for="section in sections" :key="section.id" class="mb-1">
                         <button
                             v-if="!collapsed"
@@ -201,7 +246,10 @@ const initials = (name: string) =>
 
                 <button
                     class="hidden h-9 items-center gap-2 border-t border-line px-4 text-xs text-muted hover:bg-subtle hover:text-fg lg:flex"
-                    :class="{ 'justify-center px-0': collapsed }"
+                    :class="{
+                        'justify-center border-white/10 px-0 text-white/60 hover:bg-white/10 hover:text-white':
+                            collapsed,
+                    }"
                     :title="collapsed ? 'Expand menu' : 'Collapse menu'"
                     @click="collapsed = !collapsed"
                 >
@@ -209,6 +257,13 @@ const initials = (name: string) =>
                     <span v-if="!collapsed">Collapse menu</span>
                 </button>
             </aside>
+
+            <MenuFlyout
+                v-if="collapsed && flyoutSection"
+                :section="flyoutSection"
+                :actions="flyoutActions"
+                @close="flyout = null"
+            />
 
             <main class="min-w-0 flex-1 overflow-y-auto">
                 <div class="border-b border-line bg-surface px-5 py-2.5">
